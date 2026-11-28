@@ -1,0 +1,74 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import api from '../services/api';
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('rms_auth_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem('rms_auth_token');
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    api
+      .get('/auth/me')
+      .then((res) => {
+        if (res.data?.data) {
+          setUser(res.data.data);
+          localStorage.setItem('rms_auth_user', JSON.stringify(res.data.data));
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem('rms_auth_token');
+        localStorage.removeItem('rms_auth_user');
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const login = async (email, password) => {
+    const res = await api.post('/auth/login', { email, password });
+    const { token, user: loggedInUser } = res.data.data;
+    localStorage.setItem('rms_auth_token', token);
+    localStorage.setItem('rms_auth_user', JSON.stringify(loggedInUser));
+    setUser(loggedInUser);
+    return loggedInUser;
+  };
+
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // ignore network error on logout
+    }
+    localStorage.removeItem('rms_auth_token');
+    localStorage.removeItem('rms_auth_user');
+    setUser(null);
+  };
+
+  const hasRole = (...roles) => {
+    if (!user) return false;
+    if (user.role === 'SUPER_ADMIN') return true;
+    return roles.includes(user.role);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, logout, hasRole }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}
