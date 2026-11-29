@@ -1,44 +1,84 @@
-# Complete Digital Menu & Restaurant Management System
+# Digital Menu & Restaurant Management System (SRE KHMER)
 
-A full-stack, responsive **Digital Menu, QR Table Ordering, Kitchen Display System (KDS), and Restaurant Management Platform** built with **React (Vite), Tailwind CSS, Node.js, Express, Socket.IO, Prisma ORM, and PostgreSQL**.
-
----
-
-## 1. System Architecture & Modules
-
-### Module A: Digital Menu Only
-- Public mobile-first digital menu accessible via QR code scan (`/menu` or `/menu?table=T01&qr=QR-T01`).
-- Displays restaurant cover photography, logo, opening hours, address, and contact details.
-- Real-time category filtering, search by dish/ingredient, "Popular / Chef Signatures" filter, availability badges, and rich dish customization modal.
-
-### Module B: Digital Menu + Online Ordering
-- Full shopping cart with dish variants (size/preparation), extra toppings, special instructions, and quantity controls.
-- Automatic table identification when a customer scans a table-specific QR code, or manual table selection / Takeaway mode.
-- Strict backend price calculation and availability validation (frontend prices are never trusted).
-- Real-time order status tracker (`/track/:reference`) powered by **Socket.IO**, plus order history lookup and configurable online sandbox payment checkout.
-
-### Module C: Full Restaurant Management System
-- **Executive Dashboard (`/admin/dashboard`)**: KPI cards (Total Sales, Total Orders, Pending, Completed, Cancelled, Menu Items, Categories, Active Tables), 7-day revenue bar chart, popular dishes ranking, and recent order feed.
-- **Kitchen Display System — KDS (`/admin/kitchen`)**: Real-time Socket.IO ticket board for kitchen tablets and screens with elapsed timers, priority flags, and 1-tap preparation status progression (`NEW` -> `CONFIRMED` -> `PREPARING` -> `READY` -> `SERVED`).
-- **Menu Management (`/admin/menu`)**: Full CRUD with image file upload, category assignment, availability toggle, popular badge, dynamic variants builder, and extras builder.
-- **Category Management (`/admin/categories`)**: Create, edit, reorder, enable/disable categories with image uploads.
-- **QR Code Studio (`/admin/qr-codes`)**: Generate restaurant-wide and individual table QR codes, download PNG, download printable PDF, print standees, regenerate tokens, and enable/disable QR codes.
-- **Table & Floor Plan Management (`/admin/tables`)**: Visual floor layout with color-coded statuses (`AVAILABLE`, `OCCUPIED`, `RESERVED`, `CLEANING`) and guest reservation booking.
-- **Order Management (`/admin/orders`)**: Search, filter by date and status, inspect items, update status, cancel with audit reason, and print thermal receipts.
-- **Payment & Cashier Desk (`/admin/payments`)**: Support for Cash, Pay at Counter, Manual Confirmation, and Configurable Online Payment Sandbox (requires explicit provider confirmation before marking `PAID`), plus full/partial refunds.
-- **Reports & Analytics (`/admin/reports`)**: Daily, weekly, monthly, and annual sales breakdowns, category sales, payment methods, best-selling items, PDF export, and Excel (CSV) export.
-- **Restaurant Settings & RBAC (`/admin/settings`)**: Manage restaurant profile, currency, tax %, service charge %, menu visibility, ordering toggle, plus Super Admin user/role management and security audit logs.
+A full-stack, responsive **Digital Menu, QR Table Ordering, Kitchen Display System (KDS), and Restaurant Management Platform** built with **React 18, Vite, Tailwind CSS, Node.js, Express, Socket.IO, Prisma ORM, and PostgreSQL**.
 
 ---
 
-## 2. Normalized PostgreSQL Database Schema (20 Tables)
+## 1. Tech Stack
 
-Defined in `backend/prisma/schema.prisma` and `backend/prisma/migrations/20261110000000_init/migration.sql`:
+- **Frontend**: React 18, Vite 6, React Router 6, Tailwind CSS 3, Axios, Socket.IO Client, Lucide Icons, jsPDF (`jspdf` + `jspdf-autotable`), `qrcode`
+- **Backend**: Node.js, Express 4, Socket.IO 4, Prisma 6, Zod, JWT (`jsonwebtoken`), `bcryptjs`, Helmet, Express Rate Limit, Multer, PDFKit, `qrcode`
+- **Database**: PostgreSQL 16 (production / Docker) or embedded **PGlite** (`@electric-sql/pglite` + `pglite-prisma-adapter`) for zero-config local development
+- **Testing**: Vitest, Supertest, React Testing Library
+- **Deployment**: Docker Compose (`postgres` + `backend` + `frontend` Nginx) and `Makefile` SSH deployment
+
+---
+
+## 2. System Modules & Routes
+
+### Public Customer Experience
+- **Digital Menu (`/menu`)**: Mobile-first digital menu accessible directly or via table QR code (`/menu?table=<tableToken>` or `/menu?qr=<qrCode>`). Includes category filtering, search, popular/signature filters, availability badges, and dish customization (variants, extras, notes).
+- **Cart & Checkout**: Automatic table detection from QR token or manual table/takeaway selection, with backend-enforced pricing and availability validation.
+- **Live Order Tracker (`/track` & `/track/:reference`)**: Real-time order status updates powered by **Socket.IO**.
+
+### Staff & Admin Portal (`/admin`)
+- **Executive Dashboard (`/admin/dashboard`)**: KPI cards (sales, orders, pending/completed/cancelled counts, menu items, categories, active tables), 7-day revenue chart, popular dishes ranking, and recent orders.
+- **Kitchen Display System — KDS (`/admin/kitchen`)**: Real-time Socket.IO ticket board with elapsed timers and status progression (`NEW` → `CONFIRMED` → `PREPARING` → `READY` → `SERVED`).
+- **Order Management (`/admin/orders`)**: Search, filter by date/status, inspect order items, update statuses, cancel with audit reason, and print receipts.
+- **Menu Management (`/admin/menu`)**: Full CRUD with image uploads, category assignment, availability toggles, popular badges, variants, and extras.
+- **Category Management (`/admin/categories`)**: Create, edit, reorder, and enable/disable categories with image uploads.
+- **Table & Floor Plan (`/admin/tables`)**: Visual floor layout with table statuses (`AVAILABLE`, `OCCUPIED`, `RESERVED`, `CLEANING`) and reservations.
+- **QR Code Studio (`/admin/qr-codes`)**: Generate restaurant-wide and table-specific QR codes, preview, download PNG/PDF, print standees, regenerate tokens, and toggle active status.
+- **Payment & Cashier Desk (`/admin/payments`)**: Cash, Pay at Counter, Manual Confirmation, Configurable Online Payment Sandbox, and full/partial refunds.
+- **Staff & Roles (`/admin/staff`)**: Super Admin user/role management and security audit trail.
+- **Reports & Analytics (`/admin/reports`)**: Daily, weekly, monthly, and annual sales breakdowns, category/payment analytics, best-selling items, and PDF/CSV exports.
+- **Restaurant Settings (`/admin/settings`)**: Restaurant profile, currency, tax %, service charge %, menu visibility, and ordering toggles.
+
+---
+
+## 3. Project Structure
+
+```text
+.
+├── backend/
+│   ├── prisma/
+│   │   ├── schema.prisma        # 21-table PostgreSQL schema
+│   │   ├── migrations/          # SQL migrations
+│   │   ├── migrate-local.js     # Local PGlite / Postgres migration runner
+│   │   └── seed.js              # Demo restaurant, menu, tables, QR, & users seed
+│   ├── src/
+│   │   ├── config/              # Database & environment configuration
+│   │   ├── controllers/         # Route handlers (auth, menu, orders, QR, etc.)
+│   │   ├── middleware/          # Auth, RBAC, upload, error handling
+│   │   ├── routes/              # Express API routes
+│   │   ├── utils/               # Audit logger, helpers
+│   │   └── server.js            # Express + Socket.IO entrypoint
+│   ├── tests/                   # Vitest + Supertest API & RBAC tests
+│   └── Dockerfile
+├── frontend/
+│   ├── src/
+│   │   ├── context/             # Auth, Cart, Toast contexts
+│   │   ├── layouts/             # Public & Admin layouts
+│   │   ├── pages/               # Customer & Admin pages
+│   │   └── services/            # Axios API & Socket.IO clients
+│   ├── nginx.conf               # Production Nginx config (SPA + /api proxy)
+│   └── Dockerfile
+├── compose.yaml                 # Docker Compose stack (postgres, backend, frontend)
+├── Makefile                     # Remote SSH deploy, logs, and restart targets
+└── package.json                 # pnpm workspace scripts
+```
+
+---
+
+## 4. Database Schema (21 Tables)
+
+Defined in [backend/prisma/schema.prisma](backend/prisma/schema.prisma) with `DECIMAL(10, 2)` for all monetary fields:
+
 1. `roles`
 2. `permissions`
-3. `users`
-4. `restaurants`
-5. `restaurant_settings`
+3. `restaurants`
+4. `restaurant_settings`
+5. `users`
 6. `categories`
 7. `menu_items`
 8. `menu_item_images`
@@ -47,117 +87,98 @@ Defined in `backend/prisma/schema.prisma` and `backend/prisma/migrations/2026111
 11. `restaurant_tables`
 12. `qr_codes`
 13. `orders`
-14. `order_items`
-15. `order_item_extras`
-16. `payments`
-17. `payment_transactions`
-18. `reservations`
-19. `notifications`
-20. `audit_logs`
-
-All monetary columns use `DECIMAL(10, 2)` (`@db.Decimal(10, 2)`).
-
----
-
-## 3. Demo Accounts (Seeded Automatically)
-
-| Role | Email | Password | Access Scope |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `superadmin@aurelia-dining.com` | `Password123!` | Full system access, Staff & Role CRUD, Settings, Audit Logs |
-| **Admin** | `admin@aurelia-dining.com` | `Password123!` | Dashboard, Menu, Categories, Tables, QR, Orders, Payments, Reports |
-| **Cashier** | `cashier@aurelia-dining.com` | `Password123!` | Dashboard, Orders, Payments, Receipts, Tables |
-| **Kitchen Staff** | `kitchen@aurelia-dining.com` | `Password123!` | Real-time Kitchen Display System (KDS) & Order Preparation |
-| **Customer** | `customer@aurelia-dining.com` | `Password123!` | Digital Menu, Cart, Ordering, Real-time Order Tracking |
+14. `order_status_history`
+15. `order_items`
+16. `order_item_extras`
+17. `payments`
+18. `payment_transactions`
+19. `reservations`
+20. `notifications`
+21. `audit_logs`
 
 ---
 
-## 4. Running Locally on Windows (VS Code)
+## 5. Demo Accounts (Seeded Automatically)
+
+All seeded accounts use the password **`Password123!`**:
+
+| Role | Email | Access Scope |
+| :--- | :--- | :--- |
+| **Super Admin** | `superadmin@srekhmer.com` | Full system access, Staff & Role CRUD, Settings, Audit Logs |
+| **Admin** | `admin@srekhmer.com` | Dashboard, Menu, Categories, Tables, QR, Orders, Payments, Reports |
+| **Cashier** | `cashier@srekhmer.com` | Dashboard, Orders, Payments, Receipts, Tables |
+| **Kitchen Staff** | `kitchen@srekhmer.com` | Real-time Kitchen Display System (KDS) & Order Preparation |
+| **Customer** | `customer@srekhmer.com` | Digital Menu, Cart, Ordering, Real-time Order Tracking |
+
+---
+
+## 6. Local Development
 
 ### Prerequisites
 - **Node.js** v18+ (tested with v24)
-- **Database**: Out of the box, `USE_PGLITE=true` runs an embedded PostgreSQL 16 engine (via `@electric-sql/pglite` + `pglite-prisma-adapter`) that persists data to `backend/prisma/pglite-data` with zero external setup required. To connect to an external PostgreSQL server (Neon, Supabase, or local Postgres service), set `USE_PGLITE=false` and set `DATABASE_URL` in `backend/.env`.
+- **pnpm** v12+ (`corepack enable` or `npm install -g pnpm`)
+- **Database**: By default, `USE_PGLITE=true` in `backend/.env` runs an embedded PostgreSQL 16 engine persisted to `backend/prisma/pglite-data` with zero external database setup. To use an external PostgreSQL server, set `USE_PGLITE=false` and configure `DATABASE_URL` in `backend/.env`.
 
-### Step-by-Step Local Startup
-
-1. **Open the project in VS Code**:
-   ```powershell
-   cd "d:\Year  4\Proje\restaurant-management"
-   ```
-
-2. **Install Backend & Frontend Dependencies**:
-   ```powershell
-   pnpm install
-   cd backend
-   pnpm prisma:generate
-   pnpm prisma:migrate
-   pnpm prisma:seed
-   ```
-
-3. **Start the Backend API & Socket.IO Server (Terminal 1)**:
-   ```powershell
-   cd "d:\Year  4\Proje\restaurant-management\backend"
-   pnpm dev
-   ```
-   The backend server starts on `http://localhost:5000` (and automatically runs migrations and seeds demo data if empty).
-
-4. **Start the React (Vite) Frontend (Terminal 2)**:
-   ```powershell
-   cd "d:\Year  4\Proje\restaurant-management\frontend"
-   pnpm dev
-   ```
-   Open `http://localhost:5173` in your browser.
-
----
-
-## 5. Automated Testing
-
-Run the automated 14-step end-to-end backend API & RBAC test suite and frontend component tests:
-
+### Setup & Run
 ```powershell
-# Run Backend 14-Step Workflow & Security Suite (Vitest + Supertest)
-cd "d:\Year  4\Proje\restaurant-management\backend"
-pnpm test
+# 1. Install all workspace dependencies
+pnpm install
 
-# Run Frontend Component & Cart Tests (Vitest + React Testing Library)
-cd "d:\Year  4\Proje\restaurant-management\frontend"
-pnpm test
+# 2. Generate Prisma client, run migrations, and seed demo data
+pnpm --filter restaurant-management-backend prisma:generate
+pnpm db:migrate
+pnpm db:seed
+
+# 3. Start Backend API & Socket.IO (http://localhost:5000)
+pnpm dev:backend
+
+# 4. In a second terminal, start Frontend Vite dev server (http://localhost:5173)
+pnpm dev:frontend
 ```
 
 ---
 
-## 6. Free-Tier Production Deployment Guide
+## 7. Automated Testing
 
-### Verified Free-Tier Provider Comparison & Limitations
-1. **Database — Neon PostgreSQL (Recommended Free Tier)**
-   - **Included**: 1 GB storage per project, 100 CU-hours compute/month, scales to zero after 5 minutes of inactivity and wakes within milliseconds on new queries.
-   - **Alternative (Supabase Free Tier)**: 500 MB database storage, 1 GB file storage, but **pauses automatically after 7 days of inactivity** requiring manual reactivation in dashboard.
-   - *Avoid Render Free PostgreSQL for long-term persistence as it expires 30 days after creation.*
-2. **Backend — Render Web Service (Free Tier)**
-   - **Included**: 512 MB RAM, 750 free instance hours/month, native WebSocket (Socket.IO) support.
-   - **Limitation**: Spins down after 15 minutes of inactivity (~45-60s cold start on first request). Upload images to cloud storage or external URLs in production since Render's local disk is ephemeral across deploys.
-3. **Frontend — Vercel Hobby or Netlify Starter (Free Tier)**
-   - **Included**: 100 GB bandwidth/month, automatic HTTPS, instant Git deployments.
+Run both the backend API/RBAC suite and frontend component tests from the repository root:
 
-### Deployment Steps
-1. **Provision Neon PostgreSQL**:
-   - Create a project at `https://neon.tech` and copy your pooled/direct PostgreSQL connection string (`postgresql://user:pass@ep-xyz.region.aws.neon.tech/neondb?sslmode=require`).
-2. **Deploy Backend to Render**:
-   - Create a **Web Service** on Render pointing to the `backend` root directory.
-   - Build Command: `pnpm install && pnpm prisma:generate && pnpm exec prisma migrate deploy && pnpm prisma:seed`
-   - Start Command: `pnpm start`
-   - Environment Variables:
-     - `NODE_ENV=production`
-     - `PORT=5000`
-     - `USE_PGLITE=false`
-     - `DATABASE_URL=<your-neon-postgresql-url>`
-     - `JWT_SECRET=<strong-random-64-char-secret>`
-     - `FRONTEND_URL=https://your-frontend.vercel.app`
-     - `ALLOWED_ORIGINS=https://your-frontend.vercel.app`
-     - `PAYMENT_PROVIDER=SANDBOX`
-3. **Deploy Frontend to Vercel**:
-   - Import repository in Vercel with Root Directory set to `frontend`.
-   - Framework Preset: `Vite`, Build Command: `pnpm build`, Output Directory: `dist`.
-   - Environment Variables:
-     - `VITE_API_URL=https://your-backend.onrender.com/api`
-     - `VITE_SOCKET_URL=https://your-backend.onrender.com`
-   - Add `vercel.json` (included in `frontend/vercel.json`) for SPA client-side routing.
+```powershell
+pnpm test
+```
+
+Or run each workspace individually:
+```powershell
+pnpm --filter restaurant-management-backend test
+pnpm --filter restaurant-management-frontend test
+```
+
+---
+
+## 8. Docker & Production Deployment
+
+### Local / Server Docker Compose
+The included `compose.yaml` runs three services: `postgres` (PostgreSQL 16), `backend` (port `5000` internal), and `frontend` (Nginx serving the built SPA and proxying `/api`, `/uploads`, and `/socket.io`, exposed on `${FRONTEND_PORT:-1998}:80`).
+
+Key environment variables in `compose.yaml`:
+- `FRONTEND_URL` (defaults to `https://rms.jseang.site` — used for QR code deep links)
+- `FRONTEND_PORT` (defaults to `1998`)
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
+- `JWT_SECRET`, `JWT_EXPIRES_IN`
+- `ALLOWED_ORIGINS` (defaults to `*`)
+
+```bash
+# Build and start in detached mode
+pnpm docker
+
+# Stop containers
+pnpm docker:down
+```
+
+### Remote SSH Deployment (`Makefile`)
+Deploy the workspace to the configured remote host (`REMOTE_HOST` / `REMOTE_DIR` in `Makefile`):
+
+```bash
+make deploy   # Sync files via tar+ssh and rebuild/recreate Docker Compose services
+make logs     # Tail Docker Compose logs
+make restart  # Restart Docker Compose services
+```
