@@ -39,6 +39,18 @@ function getLocalLanIp() {
 
 function resolveLanTargetUrl(rawUrl) {
   if (!rawUrl) return rawUrl;
+  const configuredFrontendUrl = process.env.FRONTEND_URL?.trim().replace(/\/+$/, '');
+  const isLocalOrPrivateOrigin =
+    /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?(\/|$)/i;
+
+  if (
+    configuredFrontendUrl &&
+    !isLocalOrPrivateOrigin.test(configuredFrontendUrl) &&
+    isLocalOrPrivateOrigin.test(rawUrl)
+  ) {
+    return rawUrl.replace(/^https?:\/\/[^/]+/i, configuredFrontendUrl);
+  }
+
   const lanIp = getLocalLanIp();
   if (lanIp && lanIp !== 'localhost') {
     return rawUrl.replace(/\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, `//${lanIp}$2`);
