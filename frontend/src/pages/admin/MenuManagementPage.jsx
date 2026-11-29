@@ -13,14 +13,17 @@ import {
 import api, { resolveImageUrl } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { PLACEHOLDER_ASSETS } from '../../config/assets';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 const EMPTY_FORM = {
   categoryId: '',
   name: '',
+  nameKh: '',
   description: '',
   price: '',
   imageUrl: '',
   prepTimeMinutes: 15,
+  stockCount: '',
   calories: '',
   allergens: '',
   isAvailable: true,
@@ -39,6 +42,7 @@ export default function MenuManagementPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -79,10 +83,12 @@ export default function MenuManagementPage() {
     setForm({
       categoryId: item.categoryId,
       name: item.name,
+      nameKh: item.nameKh || '',
       description: item.description || '',
       price: item.price,
       imageUrl: item.imageUrl || '',
       prepTimeMinutes: item.prepTimeMinutes || 15,
+      stockCount: item.stockCount ?? '',
       calories: item.calories || '',
       allergens: item.allergens || '',
       isAvailable: item.isAvailable,
@@ -129,6 +135,7 @@ export default function MenuManagementPage() {
         ...form,
         price: Number(form.price),
         prepTimeMinutes: Number(form.prepTimeMinutes) || 15,
+        stockCount: form.stockCount === '' ? null : Number(form.stockCount),
         calories: form.calories ? Number(form.calories) : null,
         variants: form.variants.filter((v) => v.name.trim()),
         extras: form.extras.filter((ex) => ex.name.trim()),
@@ -162,11 +169,12 @@ export default function MenuManagementPage() {
     }
   };
 
-  const handleDelete = async (item) => {
-    if (!window.confirm(`Delete "${item.name}" from the menu?`)) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await api.delete(`/menu/${item.id}`);
-      toast.success(`Deleted "${item.name}"`);
+      await api.delete(`/menu/${deleteTarget.id}`);
+      toast.success(`Deleted "${deleteTarget.name}"`);
+      setDeleteTarget(null);
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete item.');
@@ -179,6 +187,7 @@ export default function MenuManagementPage() {
       const q = search.toLowerCase();
       return (
         item.name.toLowerCase().includes(q) ||
+        (item.nameKh || '').toLowerCase().includes(q) ||
         (item.description || '').toLowerCase().includes(q)
       );
     }
@@ -197,9 +206,9 @@ export default function MenuManagementPage() {
 
         <button
           onClick={openCreateModal}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-violet-700 transition"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#164B3B] px-4 py-2.5 text-xs font-extrabold text-[#F8F5EE] shadow-sm hover:bg-[#0F352A] transition"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 text-[#C9A45C]" />
           <span>Add New Product</span>
         </button>
       </div>
@@ -262,8 +271,17 @@ export default function MenuManagementPage() {
               <div className="flex flex-1 flex-col justify-between p-4 space-y-4">
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-serif text-base font-bold text-slate-900">{item.name}</h3>
-                    <span className="text-sm font-bold text-amber-700">
+                    <div>
+                      {item.nameKh && (
+                        <p className="font-khmer-body text-xs font-bold text-[#A6833E]">
+                          {item.nameKh}
+                        </p>
+                      )}
+                      <h3 className="text-base font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
+                        {item.name}
+                      </h3>
+                    </div>
+                    <span className="text-sm font-extrabold text-[#A6833E]">
                       ${Number(item.price).toFixed(2)}
                     </span>
                   </div>
@@ -302,7 +320,7 @@ export default function MenuManagementPage() {
                       <Edit3 className="h-3.5 w-3.5" /> Edit
                     </button>
                     <button
-                      onClick={() => handleDelete(item)}
+                      onClick={() => setDeleteTarget(item)}
                       className="rounded-lg border border-rose-200 p-1 text-rose-600 hover:bg-rose-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -345,13 +363,24 @@ export default function MenuManagementPage() {
             <form onSubmit={handleSave} className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Dish Name *</label>
+                  <label className="block text-xs font-semibold text-slate-700">Dish Name (English) *</label>
                   <input
                     type="text"
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Dish Name (Khmer ភាសាខ្មែរ)</label>
+                  <input
+                    type="text"
+                    value={form.nameKh}
+                    onChange={(e) => setForm({ ...form, nameKh: e.target.value })}
+                    placeholder="ឧ. អាម៉ុកត្រី"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-khmer-body"
                   />
                 </div>
 
@@ -588,7 +617,7 @@ export default function MenuManagementPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-amber-600"
+                  className="rounded-xl bg-[#164B3B] px-5 py-2 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
                 >
                   {saving ? 'Saving...' : editingItem ? 'Update Dish' : 'Create Dish'}
                 </button>
@@ -597,6 +626,15 @@ export default function MenuManagementPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Delete "${deleteTarget?.name}"?`}
+        message="This product will be removed from the menu."
+        confirmLabel="Delete Product"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

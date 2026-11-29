@@ -11,6 +11,7 @@ import {
   Printer,
   ShieldCheck,
   RefreshCw,
+  Utensils,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -23,12 +24,12 @@ const ORDER_STEPS = [
   { key: 'ACCEPTED', label: 'Accepted', icon: CheckCircle2 },
   { key: 'PREPARING', label: 'Preparing', icon: ChefHat },
   { key: 'READY', label: 'Ready', icon: Bell },
+  { key: 'SERVED', label: 'Served', icon: Utensils },
   { key: 'COMPLETED', label: 'Completed', icon: CheckCircle2 },
 ];
 
 function normalizeStepIndex(status) {
   if (status === 'CONFIRMED') return 1;
-  if (status === 'SERVED') return 3;
   return ORDER_STEPS.findIndex((s) => s.key === status);
 }
 
@@ -190,8 +191,8 @@ export default function OrderTrackingPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 space-y-6">
       {/* Lookup Bar */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
-        <h1 className="font-serif text-xl sm:text-2xl font-bold text-slate-900">
+      <div className="rounded-3xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xs">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
           Live Order Status
         </h1>
         <p className="mt-1 text-xs text-slate-500">
@@ -206,15 +207,15 @@ export default function OrderTrackingPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Enter Order # or Reference (e.g. SK-DEMO-1002)"
-              className="w-full rounded-2xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm font-semibold uppercase focus:border-violet-600 focus:outline-none"
+              className="w-full rounded-2xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] py-2.5 pl-10 pr-4 text-sm font-semibold uppercase focus:border-[#C9A45C] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-violet-700"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#164B3B] px-6 py-2.5 text-sm font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 text-[#C9A45C] ${loading ? 'animate-spin' : ''}`} />
             <span>Track</span>
           </button>
         </form>
@@ -228,14 +229,14 @@ export default function OrderTrackingPage() {
 
       {/* Active Order Card */}
       {order && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div className="rounded-3xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xs space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 dark:border-[#27352E] pb-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-serif text-xl font-bold text-slate-900">
+                <span className="text-xl font-extrabold text-[#164B3B] dark:text-[#DFC180]">
                   {order.orderNumber}
                 </span>
-                <span className="rounded-full bg-violet-100 px-3 py-0.5 text-xs font-bold text-violet-800">
+                <span className="rounded-full bg-[#F8F5EE] dark:bg-[#111714] border border-[#C9A45C]/40 px-3 py-0.5 text-xs font-bold text-[#A6833E] dark:text-[#DFC180]">
                   Ref: {order.trackingToken}
                 </span>
               </div>
@@ -243,6 +244,8 @@ export default function OrderTrackingPage() {
                 {new Date(order.createdAt).toLocaleString()} ·{' '}
                 {order.orderType === 'DINE_IN'
                   ? `Table ${order.table?.tableNumber || ''}`
+                  : order.orderType === 'DELIVERY'
+                  ? `Delivery (${order.deliveryAddress || 'Address provided'})`
                   : 'Takeaway'}
               </p>
             </div>
@@ -250,14 +253,14 @@ export default function OrderTrackingPage() {
             <button
               type="button"
               onClick={() => setShowReceipt(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9A45C]/45 bg-white dark:bg-[#111714] px-3.5 py-2 text-xs font-bold text-[#164B3B] dark:text-[#DFC180] hover:bg-[#F8F5EE]"
             >
               <Printer className="h-4 w-4" />
               <span>Receipt</span>
             </button>
           </div>
 
-          {/* 5-Stage Kitchen Workflow Stepper */}
+          {/* 6-Stage Workflow Stepper */}
           {order.status === 'CANCELLED' ? (
             <div className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 animate-content-fade">
               <XCircle className="h-6 w-6 text-rose-600 shrink-0" />
@@ -270,15 +273,15 @@ export default function OrderTrackingPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#111714]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-violet-600 transition-all duration-500 ease-out"
+                  className="h-full rounded-full bg-gradient-to-r from-[#C9A45C] to-[#164B3B] transition-all duration-500 ease-out"
                   style={{
-                    width: `${Math.max(0, ((currentStepIndex + 1) / ORDER_STEPS.length) * 100)}%`,
+                    width: `${Math.max(8, ((currentStepIndex + 1) / ORDER_STEPS.length) * 100)}%`,
                   }}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {ORDER_STEPS.map((step, index) => {
                   const Icon = step.icon;
                   const isCompleted = index <= currentStepIndex;
@@ -286,27 +289,27 @@ export default function OrderTrackingPage() {
                   return (
                     <div
                       key={step.key}
-                      className={`flex flex-col items-center rounded-2xl border p-3.5 text-center transition-all duration-500 ease-out ${
+                      className={`flex flex-col items-center rounded-2xl border p-3 text-center transition-all duration-300 ${
                         isCurrent
-                          ? 'scale-[1.02] border-violet-600 bg-violet-50 text-violet-950 ring-2 ring-violet-600/20 shadow-xs'
+                          ? 'scale-[1.02] border-[#164B3B] bg-[#164B3B] text-[#F8F5EE] shadow-sm'
                           : isCompleted
-                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
-                          : 'border-slate-100 bg-slate-50 text-slate-400'
+                          ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-200 dark:border-emerald-700'
+                          : 'border-slate-100 dark:border-[#27352E] bg-slate-50 dark:bg-[#111714] text-slate-400'
                       }`}
                     >
-                    <Icon
-                      className={`h-5 w-5 ${
-                        isCurrent
-                          ? 'text-violet-600'
-                          : isCompleted
-                          ? 'text-emerald-600'
-                          : 'text-slate-400'
-                      }`}
-                    />
-                    <span className="mt-1.5 text-xs font-bold">{step.label}</span>
-                  </div>
-                );
-              })}
+                      <Icon
+                        className={`h-4 w-4 ${
+                          isCurrent
+                            ? 'text-[#C9A45C]'
+                            : isCompleted
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <span className="mt-1.5 text-[11px] font-bold">{step.label}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -314,14 +317,14 @@ export default function OrderTrackingPage() {
           {/* Items & Summary */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                 Ordered Dishes
               </h3>
-              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+              <div className="divide-y divide-slate-100 dark:divide-[#27352E] rounded-2xl border border-slate-200 dark:border-[#27352E]">
                 {(order.items || []).map((item) => (
                   <div key={item.id} className="flex items-start justify-between p-3.5 text-xs">
                     <div>
-                      <p className="font-bold text-slate-900">
+                      <p className="font-bold">
                         {item.quantity}x {item.itemName}
                       </p>
                       {item.variantName && (
@@ -333,26 +336,30 @@ export default function OrderTrackingPage() {
                         </p>
                       )}
                       {item.specialInstructions && (
-                        <p className="italic text-violet-700">Note: {item.specialInstructions}</p>
+                        <p className="italic text-[#A6833E]">Note: {item.specialInstructions}</p>
                       )}
                     </div>
-                    <span className="font-bold text-slate-900">
-                      ${Number(item.totalPrice).toFixed(2)}
-                    </span>
+                    <span className="font-bold">${Number(item.totalPrice).toFixed(2)}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="rounded-2xl border border-[#C9A45C]/30 bg-[#F8F5EE] dark:bg-[#111714] p-4 space-y-4">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#164B3B] dark:text-[#DFC180]">
                 Order Total & Payment
               </h3>
-              <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
                   <span>${Number(order.subtotal).toFixed(2)}</span>
                 </div>
+                {Number(order.discountAmount || 0) > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-bold">
+                    <span>Discount</span>
+                    <span>-${Number(order.discountAmount).toFixed(2)}</span>
+                  </div>
+                )}
                 {Number(order.taxAmount) > 0 && (
                   <div className="flex justify-between">
                     <span>Tax</span>
@@ -365,14 +372,14 @@ export default function OrderTrackingPage() {
                     <span>${Number(order.serviceChargeAmount).toFixed(2)}</span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-slate-900">
+                <div className="flex justify-between border-t border-slate-200 dark:border-[#27352E] pt-2 text-sm font-extrabold text-[#164B3B] dark:text-[#DFC180]">
                   <span>Total</span>
-                  <span className="text-violet-700">${Number(order.totalAmount).toFixed(2)}</span>
+                  <span>${Number(order.totalAmount).toFixed(2)}</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 border border-slate-200 text-xs">
-                <span className="font-medium text-slate-600">Payment:</span>
+              <div className="flex items-center justify-between rounded-xl bg-white dark:bg-[#18211D] px-3 py-2 border border-slate-200 dark:border-[#27352E] text-xs">
+                <span className="font-medium text-slate-600 dark:text-slate-300">Payment:</span>
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-bold ${
                     order.paymentStatus === 'PAID'
@@ -387,7 +394,7 @@ export default function OrderTrackingPage() {
               </div>
 
               {paymentMessage && (
-                <div className="rounded-xl bg-violet-50 border border-violet-200 p-2.5 text-xs text-violet-900">
+                <div className="rounded-xl bg-white dark:bg-[#18211D] border border-[#C9A45C]/40 p-2.5 text-xs">
                   {paymentMessage}
                 </div>
               )}
@@ -398,16 +405,16 @@ export default function OrderTrackingPage() {
                     type="button"
                     onClick={handleInitiateSandboxPayment}
                     disabled={processingPayment}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-2.5 text-xs font-bold text-white hover:bg-violet-700"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#164B3B] py-2.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
                   >
-                    <CreditCard className="h-4 w-4" />
+                    <CreditCard className="h-4 w-4 text-[#C9A45C]" />
                     <span>Pay Online (Test Gateway)</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleRequestCounterPayment}
                     disabled={processingPayment}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#C9A45C]/50 bg-white dark:bg-[#18211D] py-2 text-xs font-bold hover:bg-[#F8F5EE]"
                   >
                     <span>Pay Cash / Card at Counter</span>
                   </button>
@@ -421,20 +428,20 @@ export default function OrderTrackingPage() {
       {/* Sandbox Checkout Modal */}
       {sandboxSession && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#202824]/65 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSandboxSession(null);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-sheet-up">
-            <div className="flex items-center gap-2.5 text-slate-900">
-              <ShieldCheck className="h-6 w-6 text-violet-600" />
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl space-y-4 animate-sheet-up">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="h-6 w-6 text-[#164B3B] dark:text-[#C9A45C]" />
               <div>
-                <h3 className="font-serif text-lg font-bold">{sandboxSession.provider} Checkout</h3>
+                <h3 className="text-lg font-extrabold">{sandboxSession.provider} Checkout</h3>
                 <p className="text-xs text-slate-500">Ref: {sandboxSession.transactionRef}</p>
               </div>
             </div>
-            <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 border border-slate-200">
+            <p className="rounded-xl bg-[#F8F5EE] dark:bg-[#111714] p-3 text-xs text-slate-600 dark:text-slate-300 border border-[#C9A45C]/30">
               Online payments remain <strong>PENDING</strong> until confirmed by the payment provider.
             </p>
             <div className="space-y-2">
@@ -442,7 +449,7 @@ export default function OrderTrackingPage() {
                 type="button"
                 onClick={() => handleConfirmSandboxPayment('SUCCESS')}
                 disabled={processingPayment}
-                className="w-full rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white hover:bg-emerald-700"
+                className="w-full rounded-xl bg-emerald-600 py-3 text-xs font-extrabold text-white hover:bg-emerald-700"
               >
                 Authorize Test Payment (${Number(order?.totalAmount || 0).toFixed(2)})
               </button>
@@ -468,8 +475,10 @@ export default function OrderTrackingPage() {
 
       {/* Recent Orders */}
       {historyOrders.length > 0 && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
-          <h2 className="font-serif text-lg font-bold text-slate-900">Your Recent Orders</h2>
+        <div className="rounded-3xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xs">
+          <h2 className="text-lg font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
+            Your Recent Orders
+          </h2>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {historyOrders.map((hist) => (
               <button
@@ -478,19 +487,19 @@ export default function OrderTrackingPage() {
                 onClick={() => navigate(`/track/${hist.trackingToken}`)}
                 className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
                   order?.id === hist.id
-                    ? 'border-violet-600 bg-violet-50/50'
-                    : 'border-slate-200 hover:bg-slate-50'
+                    ? 'border-[#164B3B] bg-[#F8F5EE] dark:bg-[#164B3B]/30'
+                    : 'border-slate-200 dark:border-[#27352E] hover:border-[#C9A45C]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900">{hist.orderNumber}</span>
-                  <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-bold text-violet-800">
+                  <span className="text-xs font-bold">{hist.orderNumber}</span>
+                  <span className="rounded-full bg-[#164B3B]/10 dark:bg-[#C9A45C]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#164B3B] dark:text-[#DFC180]">
                     {hist.status}
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                   <span>{hist.trackingToken}</span>
-                  <span className="font-extrabold text-slate-900">
+                  <span className="font-extrabold text-[#164B3B] dark:text-[#DFC180]">
                     ${Number(hist.totalAmount).toFixed(2)}
                   </span>
                 </div>

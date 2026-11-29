@@ -12,6 +12,7 @@ function slugify(text) {
 
 const categorySchema = z.object({
   name: z.string().min(1, 'Category name is required'),
+  nameKh: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),
   sortOrder: z.coerce.number().int().optional(),
@@ -63,6 +64,7 @@ async function createCategory(req, res, next) {
       data: {
         restaurantId: restaurant.id,
         name: parsed.name.trim(),
+        nameKh: parsed.nameKh?.trim() || null,
         slug,
         description: parsed.description || null,
         imageUrl: parsed.imageUrl || null,
@@ -93,7 +95,7 @@ async function createCategory(req, res, next) {
 async function updateCategory(req, res, next) {
   try {
     const { id } = req.params;
-    const { name, description, imageUrl, sortOrder, isActive } = req.body;
+    const { name, nameKh, description, imageUrl, sortOrder, isActive } = req.body;
 
     const existing = await prisma.category.findUnique({ where: { id } });
     if (!existing) {
@@ -104,6 +106,7 @@ async function updateCategory(req, res, next) {
       where: { id },
       data: {
         ...(name !== undefined && { name: name.trim() }),
+        ...(nameKh !== undefined && { nameKh: nameKh ? nameKh.trim() : null }),
         ...(description !== undefined && { description }),
         ...(imageUrl !== undefined && { imageUrl }),
         ...(sortOrder !== undefined && { sortOrder: Number(sortOrder) }),

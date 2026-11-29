@@ -63,6 +63,11 @@ async function updateRestaurantSettings(req, res, next) {
       orderingEnabled,
       allowTakeaway,
       allowDineIn,
+      allowDelivery,
+      defaultReservationDuration,
+      reservationBufferMinutes,
+      specialOfferTitle,
+      specialOfferDescription,
       paymentProvider,
       receiptFooter,
     } = req.body;
@@ -95,6 +100,15 @@ async function updateRestaurantSettings(req, res, next) {
         ...(orderingEnabled !== undefined && { orderingEnabled: Boolean(orderingEnabled) }),
         ...(allowTakeaway !== undefined && { allowTakeaway: Boolean(allowTakeaway) }),
         ...(allowDineIn !== undefined && { allowDineIn: Boolean(allowDineIn) }),
+        ...(allowDelivery !== undefined && { allowDelivery: Boolean(allowDelivery) }),
+        ...(defaultReservationDuration !== undefined && {
+          defaultReservationDuration: Math.max(30, Number(defaultReservationDuration)),
+        }),
+        ...(reservationBufferMinutes !== undefined && {
+          reservationBufferMinutes: Math.max(0, Number(reservationBufferMinutes)),
+        }),
+        ...(specialOfferTitle !== undefined && { specialOfferTitle }),
+        ...(specialOfferDescription !== undefined && { specialOfferDescription }),
         ...(paymentProvider !== undefined && { paymentProvider }),
         ...(receiptFooter !== undefined && { receiptFooter }),
       },
@@ -102,17 +116,24 @@ async function updateRestaurantSettings(req, res, next) {
         restaurantId: restaurant.id,
         currency: currency || 'USD',
         currencySymbol: currencySymbol || '$',
-        taxPercentage: taxPercentage !== undefined ? Number(taxPercentage) : 8.5,
+        taxPercentage: taxPercentage !== undefined ? Number(taxPercentage) : 0.0,
         serviceChargePercentage:
-          serviceChargePercentage !== undefined ? Number(serviceChargePercentage) : 5.0,
-        openingHours: openingHours || 'Mon-Sun: 08:00 AM - 11:00 PM',
+          serviceChargePercentage !== undefined ? Number(serviceChargePercentage) : 0.0,
+        openingHours: openingHours || 'Daily: 07:00 AM - 10:00 PM',
         language: language || 'en',
         menuVisible: menuVisible !== undefined ? Boolean(menuVisible) : true,
         orderingEnabled: orderingEnabled !== undefined ? Boolean(orderingEnabled) : true,
         allowTakeaway: allowTakeaway !== undefined ? Boolean(allowTakeaway) : true,
         allowDineIn: allowDineIn !== undefined ? Boolean(allowDineIn) : true,
+        allowDelivery: allowDelivery !== undefined ? Boolean(allowDelivery) : true,
+        defaultReservationDuration:
+          defaultReservationDuration !== undefined ? Number(defaultReservationDuration) : 90,
+        reservationBufferMinutes:
+          reservationBufferMinutes !== undefined ? Number(reservationBufferMinutes) : 15,
+        specialOfferTitle: specialOfferTitle || null,
+        specialOfferDescription: specialOfferDescription || null,
         paymentProvider: paymentProvider || 'SANDBOX',
-        receiptFooter: receiptFooter || 'Thank you for dining with us!',
+        receiptFooter: receiptFooter || 'សូមអរគុណ! Thank you for dining at SRE KHMER!',
       },
     });
 

@@ -40,18 +40,18 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => {
           const styles =
             t.type === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
+              ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/90 dark:text-rose-100'
               : t.type === 'info'
-              ? 'border-violet-200 bg-violet-50 text-violet-950'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-950';
+              ? 'border-[#C9A45C]/50 bg-[#F8F5EE] text-[#202824] dark:border-[#C9A45C]/40 dark:bg-[#18211D] dark:text-[#F8F5EE]'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-100';
           const Icon =
             t.type === 'error' ? AlertCircle : t.type === 'info' ? Info : CheckCircle2;
           const iconColor =
             t.type === 'error'
-              ? 'text-rose-600'
+              ? 'text-rose-600 dark:text-rose-400'
               : t.type === 'info'
-              ? 'text-violet-600'
-              : 'text-emerald-600';
+              ? 'text-[#C9A45C]'
+              : 'text-[#164B3B] dark:text-emerald-400';
 
           return (
             <div

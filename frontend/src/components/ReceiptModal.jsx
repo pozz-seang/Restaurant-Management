@@ -18,18 +18,18 @@ export default function ReceiptModal({ order, restaurant, onClose }) {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[#e5a91b]/30 animate-modal-in">
+      <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[#C9A45C]/45 animate-modal-in">
         <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#152246]">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#164B3B]">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             Official Order Receipt
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#152246] px-3 py-1.5 text-xs font-bold text-[#f4c44e] hover:bg-[#213366]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#164B3B] px-3 py-1.5 text-xs font-bold text-[#F8F5EE] hover:bg-[#0F352A]"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5 text-[#C9A45C]" />
               Print Receipt
             </button>
             <button
@@ -47,10 +47,10 @@ export default function ReceiptModal({ order, restaurant, onClose }) {
             <img
               src={PLACEHOLDER_ASSETS.logo}
               alt={RESTAURANT_BRAND.name}
-              className="mx-auto mb-2 h-14 w-14 rounded-full border-2 border-[#e5a91b] object-cover"
+              className="mx-auto mb-2 h-14 w-14 rounded-full border-2 border-[#C9A45C] object-cover"
             />
-            <p className="font-khmer-moul text-sm text-[#152246]">{RESTAURANT_BRAND.khmerName}</p>
-            <h2 className="font-brand-serif text-base font-bold uppercase tracking-wider text-[#152246]">
+            <p className="font-khmer-moul text-sm text-[#164B3B]">{RESTAURANT_BRAND.khmerName}</p>
+            <h2 className="font-brand-serif text-base font-bold uppercase tracking-wider text-[#164B3B]">
               {restaurant?.name || RESTAURANT_BRAND.name}
             </h2>
             {restaurant?.address && <p className="mt-0.5 text-[11px] text-slate-500">{restaurant.address}</p>}
@@ -125,6 +125,15 @@ export default function ReceiptModal({ order, restaurant, onClose }) {
                 {Number(order.subtotal).toFixed(2)}
               </span>
             </div>
+            {Number(order.discountAmount || 0) > 0 && (
+              <div className="flex justify-between text-emerald-700 font-semibold">
+                <span>Discount{order.discountReason ? ` (${order.discountReason})` : ''}:</span>
+                <span>
+                  -{symbol}
+                  {Number(order.discountAmount).toFixed(2)}
+                </span>
+              </div>
+            )}
             {Number(order.taxAmount) > 0 && (
               <div className="flex justify-between">
                 <span>Tax:</span>
@@ -143,7 +152,7 @@ export default function ReceiptModal({ order, restaurant, onClose }) {
                 </span>
               </div>
             )}
-            <div className="flex justify-between border-t border-slate-300 pt-1.5 text-sm font-extrabold text-[#152246]">
+            <div className="flex justify-between border-t border-slate-300 pt-1.5 text-sm font-extrabold text-[#164B3B]">
               <span>TOTAL:</span>
               <span>
                 {symbol}

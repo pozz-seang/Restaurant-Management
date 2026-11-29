@@ -9,63 +9,71 @@ import {
   Calendar,
   Power,
   X,
+  Clock,
+  Save,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { useToast } from '../../context/ToastContext';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 const STATUS_STYLES = {
-  AVAILABLE: 'bg-emerald-50/70 border-emerald-200 text-emerald-950',
-  OCCUPIED: 'bg-violet-50/80 border-violet-300 text-violet-950',
-  RESERVED: 'bg-indigo-50/80 border-indigo-200 text-indigo-950',
-  CLEANING: 'bg-slate-100 border-slate-300 text-slate-700',
+  AVAILABLE: 'bg-emerald-50/80 border-emerald-300 text-emerald-950 dark:bg-emerald-950/30 dark:border-emerald-700 dark:text-emerald-100',
+  OCCUPIED: 'bg-rose-50/80 border-rose-300 text-rose-950 dark:bg-rose-950/30 dark:border-rose-700 dark:text-rose-100',
+  RESERVED: 'bg-amber-50/85 border-amber-300 text-amber-950 dark:bg-amber-950/30 dark:border-amber-700 dark:text-amber-100',
+  CLEANING: 'bg-slate-100 border-slate-300 text-slate-700 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-300',
+  UNAVAILABLE: 'bg-slate-100 border-slate-300 text-slate-600 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-400',
 };
 
 const BADGE_STYLES = {
   AVAILABLE: 'bg-emerald-600 text-white',
-  OCCUPIED: 'bg-violet-600 text-white',
-  RESERVED: 'bg-indigo-600 text-white',
+  OCCUPIED: 'bg-rose-600 text-white',
+  RESERVED: 'bg-amber-500 text-white',
   CLEANING: 'bg-slate-600 text-white',
+  UNAVAILABLE: 'bg-slate-500 text-white',
 };
 
 export default function TableManagementPage() {
   const toast = useToast();
   const [tables, setTables] = useState([]);
-  const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeZone, setActiveZone] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
-  const [reservationModalOpen, setReservationModalOpen] = useState(false);
   const [editingTable, setEditingTable] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const [bookingConfig, setBookingConfig] = useState({
+    defaultReservationDuration: 90,
+    reservationBufferMinutes: 15,
+  });
+  const [savingConfig, setSavingConfig] = useState(false);
 
   const [form, setForm] = useState({
     tableNumber: '',
     name: '',
     capacity: 4,
     floorZone: 'Main Hall',
+    tableShape: 'RECTANGLE',
     status: 'AVAILABLE',
     isActive: true,
     autoGenerateQr: true,
   });
 
-  const [resForm, setResForm] = useState({
-    tableId: '',
-    customerName: '',
-    customerPhone: '',
-    guestCount: 2,
-    reservationTime: '',
-    notes: '',
-  });
-
   const fetchTables = async () => {
     setLoading(true);
     try {
-      const [tblRes, resvRes] = await Promise.all([
+      const [tblRes, setRes] = await Promise.all([
         api.get('/tables?includeInactive=true'),
-        api.get('/tables/reservations'),
+        api.get('/settings'),
       ]);
       setTables(tblRes.data.data || []);
-      setReservations(resvRes.data.data || []);
+      const s = setRes.data.data?.settings;
+      if (s) {
+        setBookingConfig({
+          defaultReservationDuration: s.defaultReservationDuration ?? 90,
+          reservationBufferMinutes: s.reservationBufferMinutes ?? 15,
+        });
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -94,6 +102,7 @@ export default function TableManagementPage() {
       name: `Table ${nextNum}`,
       capacity: 4,
       floorZone: 'Main Hall',
+      tableShape: 'RECTANGLE',
       status: 'AVAILABLE',
       isActive: true,
       autoGenerateQr: true,
@@ -108,6 +117,7 @@ export default function TableManagementPage() {
       name: tbl.name,
       capacity: tbl.capacity,
       floorZone: tbl.floorZone,
+      tableShape: tbl.tableShape || 'RECTANGLE',
       status: tbl.status,
       isActive: tbl.isActive,
       autoGenerateQr: false,
@@ -135,12 +145,25 @@ export default function TableManagementPage() {
     }
   };
 
+  const handleSaveBookingConfig = async (e) => {
+    e.preventDefault();
+    setSavingConfig(true);
+    try {
+      await api.put('/settings', bookingConfig);
+      toast.success('Reservation duration and buffer times updated');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update booking config');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
   const handleQuickStatus = async (tbl, nextStatus) => {
     try {
       await api.put(`/tables/${tbl.id}`, { status: nextStatus });
       toast.info(`${tbl.tableNumber} marked as ${nextStatus}`);
       fetchTables();
-    } catch (err) {
+    } catch {
       toast.error('Failed to update status');
     }
   };
@@ -150,31 +173,20 @@ export default function TableManagementPage() {
       await api.put(`/tables/${tbl.id}`, { isActive: !tbl.isActive });
       toast.success(`${tbl.tableNumber} ${!tbl.isActive ? 'activated' : 'deactivated'}`);
       fetchTables();
-    } catch (err) {
+    } catch {
       toast.error('Failed to toggle table');
     }
   };
 
-  const handleDeleteTable = async (tbl) => {
-    if (!window.confirm(`Delete ${tbl.tableNumber} and its linked QR code?`)) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await api.delete(`/tables/${tbl.id}`);
-      toast.success(`Deleted ${tbl.tableNumber}`);
+      await api.delete(`/tables/${deleteTarget.id}`);
+      toast.success(`Deleted ${deleteTarget.tableNumber}`);
+      setDeleteTarget(null);
       fetchTables();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete table');
-    }
-  };
-
-  const handleSaveReservation = async (e) => {
-    e.preventDefault();
-    try {
-      await api.post('/tables/reservations', resForm);
-      toast.success('Reservation saved');
-      setReservationModalOpen(false);
-      fetchTables();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to create reservation');
     }
   };
 
@@ -186,44 +198,88 @@ export default function TableManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">
-            Table Management
+          <h1 className="text-2xl font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
+            Table & Floor Plan Management
           </h1>
           <p className="text-xs text-slate-500">
-            Create tables, activate/deactivate seating, monitor live occupancy, and manage table QR links.
+            Manage tables, seating capacities, shapes, zones, availability, and reservation timing rules.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setResForm({
-                tableId: tables[0]?.id || '',
-                customerName: '',
-                customerPhone: '',
-                guestCount: 2,
-                reservationTime: new Date(Date.now() + 3600000).toISOString().slice(0, 16),
-                notes: '',
-              });
-              setReservationModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          <Link
+            to="/admin/live-booking"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9A45C]/50 bg-white dark:bg-[#18211D] px-3.5 py-2.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] hover:bg-[#F8F5EE]"
           >
-            <Calendar className="h-4 w-4 text-violet-600" />
-            <span>New Reservation</span>
-          </button>
+            <Calendar className="h-4 w-4 text-[#C9A45C]" />
+            <span>Live Floor Map</span>
+          </Link>
 
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-violet-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#164B3B] px-4 py-2.5 text-xs font-extrabold text-[#F8F5EE] shadow-sm hover:bg-[#0F352A]"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-[#C9A45C]" />
             <span>Add Table</span>
           </button>
         </div>
       </div>
+
+      {/* Reservation Duration & Buffer Time Config */}
+      <form
+        onSubmit={handleSaveBookingConfig}
+        className="flex flex-col gap-3 rounded-2xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-4 sm:flex-row sm:items-end"
+      >
+        <div className="flex items-center gap-2 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] sm:pb-2">
+          <Clock className="h-4 w-4 text-[#C9A45C]" />
+          <span>Booking Window Settings:</span>
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-slate-500">
+            Default Duration (mins)
+          </label>
+          <input
+            type="number"
+            min={30}
+            max={360}
+            value={bookingConfig.defaultReservationDuration}
+            onChange={(e) =>
+              setBookingConfig({
+                ...bookingConfig,
+                defaultReservationDuration: Number(e.target.value),
+              })
+            }
+            className="mt-1 w-32 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-1.5 text-xs font-bold"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-slate-500">
+            Turnover Buffer (mins)
+          </label>
+          <input
+            type="number"
+            min={0}
+            max={120}
+            value={bookingConfig.reservationBufferMinutes}
+            onChange={(e) =>
+              setBookingConfig({
+                ...bookingConfig,
+                reservationBufferMinutes: Number(e.target.value),
+              })
+            }
+            className="mt-1 w-32 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-1.5 text-xs font-bold"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={savingConfig}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-extrabold text-[#164B3B] hover:bg-[#DFC180]"
+        >
+          <Save className="h-3.5 w-3.5" />
+          <span>{savingConfig ? 'Saving...' : 'Save Timing'}</span>
+        </button>
+      </form>
 
       {/* Zone Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -232,10 +288,10 @@ export default function TableManagementPage() {
             key={z}
             type="button"
             onClick={() => setActiveZone(z)}
-            className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+            className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
               activeZone === z
-                ? 'bg-violet-600 text-white'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                ? 'bg-[#164B3B] text-[#F8F5EE]'
+                : 'bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E]'
             }`}
           >
             {z === 'ALL' ? `All Tables (${tables.length})` : z}
@@ -253,13 +309,13 @@ export default function TableManagementPage() {
               key={tbl.id}
               className={`flex flex-col justify-between rounded-2xl border-2 p-5 transition shadow-2xs ${
                 !tbl.isActive
-                  ? 'bg-slate-100 border-slate-300 opacity-75'
+                  ? 'bg-slate-100 border-slate-300 opacity-75 dark:bg-slate-800/40 dark:border-slate-700'
                   : STATUS_STYLES[tbl.status] || STATUS_STYLES.AVAILABLE
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-serif text-xl font-bold">{tbl.tableNumber}</span>
+                  <span className="text-xl font-extrabold">{tbl.tableNumber}</span>
                   <div className="flex items-center gap-1.5">
                     {!tbl.isActive && (
                       <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
@@ -268,49 +324,51 @@ export default function TableManagementPage() {
                     )}
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                        BADGE_STYLES[tbl.status]
+                        BADGE_STYLES[tbl.status] || BADGE_STYLES.AVAILABLE
                       }`}
                     >
                       {tbl.status}
                     </span>
                   </div>
                 </div>
-                <p className="mt-1 text-xs font-semibold opacity-90">{tbl.name}</p>
-                <p className="text-[11px] opacity-75">{tbl.floorZone}</p>
+                <p className="mt-1 text-xs font-bold opacity-90">{tbl.name}</p>
+                <p className="text-[11px] opacity-75">
+                  {tbl.floorZone} · {tbl.tableShape || 'RECTANGLE'}
+                </p>
 
                 <div className="mt-3 flex items-center gap-3 text-xs">
-                  <span className="inline-flex items-center gap-1 font-medium">
+                  <span className="inline-flex items-center gap-1 font-semibold">
                     <Users className="h-3.5 w-3.5" /> {tbl.capacity} seats
                   </span>
                   <Link
                     to="/admin/qr-codes"
-                    className="inline-flex items-center gap-1 font-bold text-violet-700 hover:underline"
+                    className="inline-flex items-center gap-1 font-bold text-[#164B3B] dark:text-[#DFC180] hover:underline"
                   >
                     <QrCode className="h-3.5 w-3.5" /> {tbl.qrCodes?.length || 0} QR
                   </Link>
                 </div>
 
                 {tbl.activeOrder && (
-                  <div className="mt-3 rounded-xl bg-white/90 p-2.5 text-xs text-slate-900 border border-violet-200">
+                  <div className="mt-3 rounded-xl bg-white/90 dark:bg-[#111714] p-2.5 text-xs border border-[#C9A45C]/40">
                     <p className="font-bold">Active: {tbl.activeOrder.orderNumber}</p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-[11px] opacity-80">
                       {tbl.activeOrder.status} · ${Number(tbl.activeOrder.totalAmount).toFixed(2)}
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="mt-4 space-y-2.5 border-t border-black/10 pt-3">
+              <div className="mt-4 space-y-2.5 border-t border-black/10 dark:border-white/10 pt-3">
                 <div className="grid grid-cols-4 gap-1">
-                  {['AVAILABLE', 'OCCUPIED', 'RESERVED', 'CLEANING'].map((st) => (
+                  {['AVAILABLE', 'OCCUPIED', 'RESERVED', 'UNAVAILABLE'].map((st) => (
                     <button
                       key={st}
                       type="button"
                       onClick={() => handleQuickStatus(tbl, st)}
                       className={`rounded-lg py-1.5 text-[10px] font-bold transition ${
                         tbl.status === st
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-white/80 text-slate-700 hover:bg-white'
+                          ? 'bg-[#164B3B] text-white'
+                          : 'bg-white/80 dark:bg-black/20 hover:bg-white'
                       }`}
                     >
                       {st.slice(0, 4)}
@@ -322,7 +380,7 @@ export default function TableManagementPage() {
                   <button
                     type="button"
                     onClick={() => handleToggleActive(tbl)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/85 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 hover:bg-white"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/85 dark:bg-black/20 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white"
                   >
                     <Power className="h-3 w-3" />
                     {tbl.isActive ? 'Deactivate' : 'Activate'}
@@ -332,14 +390,14 @@ export default function TableManagementPage() {
                     <button
                       type="button"
                       onClick={() => openEdit(tbl)}
-                      className="rounded-lg bg-white/85 p-1.5 text-slate-800 hover:bg-white"
+                      className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 hover:bg-white"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDeleteTable(tbl)}
-                      className="rounded-lg bg-white/85 p-1.5 text-rose-600 hover:bg-white"
+                      onClick={() => setDeleteTarget(tbl)}
+                      className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 text-rose-600 hover:bg-white"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -351,42 +409,17 @@ export default function TableManagementPage() {
         </div>
       )}
 
-      {/* Reservations List */}
-      {reservations.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
-          <h2 className="font-serif text-lg font-bold text-slate-900">Upcoming Reservations</h2>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {reservations.map((r) => (
-              <div key={r.id} className="rounded-xl border border-slate-200 p-4 text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900">
-                    {r.table?.tableNumber} — {r.customerName}
-                  </span>
-                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">
-                    {r.guestCount} Guests
-                  </span>
-                </div>
-                <p className="text-slate-500">
-                  {new Date(r.reservationTime).toLocaleString()} · {r.customerPhone}
-                </p>
-                {r.notes && <p className="italic text-slate-500">"{r.notes}"</p>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Create / Edit Table Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#202824]/60 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">
+          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl border-t-4 border-[#C9A45C] animate-sheet-up">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="text-lg font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
                 {editingTable ? `Edit ${editingTable.tableNumber}` : 'Create New Table'}
               </h2>
               <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400">
@@ -397,75 +430,89 @@ export default function TableManagementPage() {
             <form onSubmit={handleSaveTable} className="mt-4 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Table Number *</label>
+                  <label className="block text-xs font-bold">Table Number *</label>
                   <input
                     type="text"
                     required
                     value={form.tableNumber}
                     onChange={(e) => setForm({ ...form, tableNumber: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-sm uppercase"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Capacity *</label>
+                  <label className="block text-xs font-bold">Capacity *</label>
                   <input
                     type="number"
                     required
                     min={1}
                     value={form.capacity}
                     onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Table Name *</label>
+                <label className="block text-xs font-bold">Table Name *</label>
                 <input
                   type="text"
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-sm"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Zone</label>
+                  <label className="block text-xs font-bold">Zone</label>
                   <input
                     type="text"
                     value={form.floorZone}
                     onChange={(e) => setForm({ ...form, floorZone: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Status</label>
+                  <label className="block text-xs font-bold">Shape</label>
+                  <select
+                    value={form.tableShape}
+                    onChange={(e) => setForm({ ...form, tableShape: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-2 py-2 text-xs"
+                  >
+                    <option value="ROUND">Round</option>
+                    <option value="SQUARE">Square</option>
+                    <option value="RECTANGLE">Rectangle</option>
+                    <option value="VIP_BOOTH">VIP Booth</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold">Status</label>
                   <select
                     value={form.status}
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-2 py-2 text-xs"
                   >
                     <option value="AVAILABLE">AVAILABLE</option>
                     <option value="OCCUPIED">OCCUPIED</option>
                     <option value="RESERVED">RESERVED</option>
                     <option value="CLEANING">CLEANING</option>
+                    <option value="UNAVAILABLE">UNAVAILABLE</option>
                   </select>
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <label className="flex items-center gap-2 text-xs font-semibold">
                 <input
                   type="checkbox"
                   checked={form.isActive}
                   onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                 />
-                Table Active (Accepting QR Orders)
+                Table Active (Accepting Reservations & QR Orders)
               </label>
 
               {!editingTable && (
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <label className="flex items-center gap-2 text-xs font-semibold">
                   <input
                     type="checkbox"
                     checked={form.autoGenerateQr}
@@ -479,13 +526,13 @@ export default function TableManagementPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white hover:bg-violet-700"
+                  className="rounded-xl bg-[#164B3B] px-5 py-2 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
                 >
                   Save Table
                 </button>
@@ -495,104 +542,14 @@ export default function TableManagementPage() {
         </div>
       )}
 
-      {/* Reservation Modal */}
-      {reservationModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setReservationModalOpen(false);
-          }}
-        >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">Book Table Reservation</h2>
-              <button
-                type="button"
-                onClick={() => setReservationModalOpen(false)}
-                className="text-slate-400"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveReservation} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Table *</label>
-                <select
-                  required
-                  value={resForm.tableId}
-                  onChange={(e) => setResForm({ ...resForm, tableId: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                >
-                  {tables.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.tableNumber} — {t.name} ({t.capacity} seats)
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Guest Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={resForm.customerName}
-                    onChange={(e) => setResForm({ ...resForm, customerName: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Phone *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={resForm.customerPhone}
-                    onChange={(e) => setResForm({ ...resForm, customerPhone: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Guests</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={resForm.guestCount}
-                    onChange={(e) => setResForm({ ...resForm, guestCount: Number(e.target.value) })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Date & Time *</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={resForm.reservationTime}
-                    onChange={(e) => setResForm({ ...resForm, reservationTime: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setReservationModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white hover:bg-violet-700"
-                >
-                  Confirm
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Delete ${deleteTarget?.tableNumber}?`}
+        message={`This will remove ${deleteTarget?.tableNumber} (${deleteTarget?.name}) and its linked QR code.`}
+        confirmLabel="Delete Table"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

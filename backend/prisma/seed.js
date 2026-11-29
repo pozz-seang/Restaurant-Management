@@ -75,6 +75,7 @@ async function seedDatabase(options = { disconnect: true }) {
         { module: 'orders', action: 'complete', code: 'orders:complete' },
         { module: 'payments', action: 'manage', code: 'payments:manage' },
         { module: 'tables', action: 'view', code: 'tables:view' },
+        { module: 'reservations', action: 'manage', code: 'reservations:manage' },
       ],
     },
     {
@@ -162,7 +163,7 @@ async function seedDatabase(options = { disconnect: true }) {
   await prisma.restaurantSetting.upsert({
     where: { restaurantId: restaurant.id },
     update: {
-      receiptFooter: 'Thank you for dining at SRE KHMER! See you again soon.',
+      receiptFooter: 'សូមអរគុណ! Thank you for dining at SRE KHMER!',
     },
     create: {
       restaurantId: restaurant.id,
@@ -176,8 +177,14 @@ async function seedDatabase(options = { disconnect: true }) {
       orderingEnabled: true,
       allowTakeaway: true,
       allowDineIn: true,
+      allowDelivery: true,
+      defaultReservationDuration: 90,
+      reservationBufferMinutes: 15,
+      specialOfferTitle: 'Khmer Heritage Lunch & Dinner Set',
+      specialOfferDescription:
+        'Enjoy 10% complimentary jasmine tea pairing with any Family Hot Pot or Signature Fish Amok reservation.',
       paymentProvider: 'SANDBOX',
-      receiptFooter: 'Thank you for dining at SRE KHMER! See you again soon.',
+      receiptFooter: 'សូមអរគុណ! Thank you for dining at SRE KHMER!',
     },
   });
 
@@ -238,6 +245,7 @@ async function seedDatabase(options = { disconnect: true }) {
   const categoryData = [
     {
       name: 'Sour Soups',
+      nameKh: 'សម្លម្ជូរ',
       slug: 'sour-soups',
       description: 'Traditional tangy Khmer Samlor Machu soups simmered with tamarind, lotus stems, and fresh herbs.',
       imageUrl: PLACEHOLDER_ASSETS.sourSoups,
@@ -245,6 +253,7 @@ async function seedDatabase(options = { disconnect: true }) {
     },
     {
       name: 'Herbal Soups',
+      nameKh: 'សម្លប្រពៃណី',
       slug: 'herbal-soups',
       description: 'Rich, aromatic Cambodian herbal broths infused with toasted rice, kroeung paste, and seasonal greens.',
       imageUrl: PLACEHOLDER_ASSETS.herbalSoups,
@@ -252,6 +261,7 @@ async function seedDatabase(options = { disconnect: true }) {
     },
     {
       name: 'Curry',
+      nameKh: 'ការី និងអាម៉ុក',
       slug: 'curry',
       description: 'Velvety coconut curries and signature steamed Khmer Amok dishes.',
       imageUrl: PLACEHOLDER_ASSETS.curry,
@@ -259,6 +269,7 @@ async function seedDatabase(options = { disconnect: true }) {
     },
     {
       name: 'Rice',
+      nameKh: 'បាយពិសេស',
       slug: 'rice',
       description: 'Fragrant Kampot jasmine rice served with stir-fried beef, grilled pork, and wok specialties.',
       imageUrl: PLACEHOLDER_ASSETS.rice,
@@ -266,6 +277,7 @@ async function seedDatabase(options = { disconnect: true }) {
     },
     {
       name: 'Noodles',
+      nameKh: 'គុយទាវ និងនំបញ្ចុក',
       slug: 'noodles',
       description: 'Handcrafted Khmer rice noodles, Phnom Penh broth bowls, and wok-tossed favorites.',
       imageUrl: PLACEHOLDER_ASSETS.noodles,
@@ -273,6 +285,7 @@ async function seedDatabase(options = { disconnect: true }) {
     },
     {
       name: 'Drinks',
+      nameKh: 'ភេសជ្ជៈ',
       slug: 'drinks',
       description: 'Refreshing tropical fruit infusions, sugarcane lime, and authentic Cambodian iced coffee.',
       imageUrl: PLACEHOLDER_ASSETS.drinks,
@@ -284,10 +297,18 @@ async function seedDatabase(options = { disconnect: true }) {
   for (const c of categoryData) {
     const cat = await prisma.category.upsert({
       where: { restaurantId_slug: { restaurantId: restaurant.id, slug: c.slug } },
-      update: { name: c.name, description: c.description, imageUrl: c.imageUrl, sortOrder: c.sortOrder, isActive: true },
+      update: {
+        name: c.name,
+        nameKh: c.nameKh,
+        description: c.description,
+        imageUrl: c.imageUrl,
+        sortOrder: c.sortOrder,
+        isActive: true,
+      },
       create: {
         restaurantId: restaurant.id,
         name: c.name,
+        nameKh: c.nameKh,
         slug: c.slug,
         description: c.description,
         imageUrl: c.imageUrl,
@@ -303,6 +324,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'sour-soups',
       name: 'Samlor Machu Kreung (Beef Sour Soup)',
+      nameKh: 'សម្លម្ជូរគ្រឿងសាច់គោ',
       slug: 'samlor-machu-kreung',
       description:
         'Tender beef ribs slow-simmered with lemongrass kroeung, fresh tamarind, water spinach, and aromatic sawtooth coriander.',
@@ -324,6 +346,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'sour-soups',
       name: 'Samlor Machu Yuon (Mekong Fish Sour Soup)',
+      nameKh: 'សម្លម្ជូរត្រីទន្លេមេគង្គ',
       slug: 'samlor-machu-yuon',
       description:
         'Sweet and sour Mekong river fish broth with fresh pineapple, tomatoes, lotus stems, and sweet basil.',
@@ -342,6 +365,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'herbal-soups',
       name: 'Samlor Korko (Traditional Khmer Herbal Soup)',
+      nameKh: 'សម្លកកូរខ្មែរ',
       slug: 'samlor-korko',
       description:
         'Cambodia’s beloved heritage soup made with roasted ground rice, green papaya, pumpkin, long beans, moringa leaves, and catfish.',
@@ -360,6 +384,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'herbal-soups',
       name: 'Samlor Proher (Aromatic Herb & Bamboo Soup)',
+      nameKh: 'សម្លប្រហើរទំពាំង',
       slug: 'samlor-proher',
       description:
         'Light and fragrant herbal broth featuring fresh bamboo shoots, sponge gourd, wild mushrooms, and sweet basil.',
@@ -375,6 +400,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'curry',
       name: 'Amok Trey (Steamed Fish Amok)',
+      nameKh: 'អាម៉ុកត្រី',
       slug: 'amok-trey',
       description:
         'Fresh river fish fillet folded in velvety coconut cream, yellow kroeung, and noni leaves, steamed in a banana leaf cup.',
@@ -396,6 +422,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'curry',
       name: 'Kari Sach Moan (Khmer Red Chicken Curry)',
+      nameKh: 'ការីសាច់មាន់ខ្មែរ',
       slug: 'kari-sach-moan',
       description:
         'Slow-braised free-range chicken in mildly spiced coconut red curry with sweet potatoes, green beans, and crispy baguette.',
@@ -414,6 +441,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'rice',
       name: 'Lok Lak Beef with Jasmine Rice',
+      nameKh: 'បាយឡុកឡាក់សាច់គោ',
       slug: 'lok-lak-beef',
       description:
         'Wok-seared marinated beef cubes served over crisp lettuce, tomatoes, steamed rice, a fried egg, and Kampot pepper-lime dip.',
@@ -435,6 +463,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'rice',
       name: 'Bai Sach Chrouk (Char-Grilled Pork & Rice)',
+      nameKh: 'បាយសាច់ជ្រូកអាំង',
       slug: 'bai-sach-chrouk',
       description:
         'Thinly sliced pork marinated in palm sugar and garlic, grilled over charcoal, served with broken rice, pickled vegetables, and clear soup.',
@@ -453,6 +482,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'noodles',
       name: 'Kuy Teav Phnom Penh',
+      nameKh: 'គុយទាវភ្នំពេញ',
       slug: 'kuy-teav-phnom-penh',
       description:
         'Signature clear pork-bone broth with rice noodles, minced pork, prawns, crispy garlic shallots, bean sprouts, and fresh lime.',
@@ -474,6 +504,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'noodles',
       name: 'Nom Banh Chok (Khmer Green Curry Noodles)',
+      nameKh: 'នំបញ្ចុកសម្លខ្មែរ',
       slug: 'nom-banh-chok',
       description:
         'Fresh fermented rice noodles topped with fragrant lemongrass fish green gravy, banana blossom, cucumber, and crispy lotus shoots.',
@@ -492,6 +523,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'drinks',
       name: 'Kafae Teuk Doh Ko (Iced Khmer Milk Coffee)',
+      nameKh: 'កាហ្វេទឹកដោះគោទឹកកក',
       slug: 'iced-khmer-milk-coffee',
       description:
         'Dark-roasted Cambodian Robusta coffee slowly dripped over sweet condensed milk and crushed ice.',
@@ -510,6 +542,7 @@ async function seedDatabase(options = { disconnect: true }) {
     {
       categorySlug: 'drinks',
       name: 'Fresh Sugarcane & Kumquat Juice',
+      nameKh: 'ទឹកអំពៅក្រូចឆ្មារស្រស់',
       slug: 'fresh-sugarcane-kumquat',
       description: 'Cold-pressed Cambodian sugarcane juice balanced with tangy fresh kumquat and ice.',
       price: 2.5,
@@ -539,6 +572,7 @@ async function seedDatabase(options = { disconnect: true }) {
           restaurantId: restaurant.id,
           categoryId: category.id,
           name: item.name,
+          nameKh: item.nameKh || null,
           slug: item.slug,
           description: item.description,
           price: item.price,
@@ -564,6 +598,12 @@ async function seedDatabase(options = { disconnect: true }) {
       });
       createdMenuItems.push(created);
     } else {
+      if (!existingItem.nameKh && item.nameKh) {
+        await prisma.menuItem.update({
+          where: { id: existingItem.id },
+          data: { nameKh: item.nameKh },
+        });
+      }
       const fullItem = await prisma.menuItem.findUnique({
         where: { id: existingItem.id },
         include: { variants: true, extras: true },
@@ -576,12 +616,14 @@ async function seedDatabase(options = { disconnect: true }) {
   const lanIp = getLocalLanIp();
   const frontendUrl = process.env.FRONTEND_URL || `http://${lanIp}:5173`;
   const tablesData = [
-    { tableNumber: 'T01', name: 'Table 01 - Lotus Window', capacity: 2, floorZone: 'Main Hall', status: 'AVAILABLE' },
-    { tableNumber: 'T02', name: 'Table 02 - Center Dining', capacity: 4, floorZone: 'Main Hall', status: 'AVAILABLE' },
-    { tableNumber: 'T03', name: 'Table 03 - Family Booth', capacity: 6, floorZone: 'Main Hall', status: 'AVAILABLE' },
-    { tableNumber: 'T04', name: 'Table 04 - Courtyard', capacity: 4, floorZone: 'Garden Patio', status: 'AVAILABLE' },
-    { tableNumber: 'T05', name: 'Table 05 - Frangipani Patio', capacity: 4, floorZone: 'Garden Patio', status: 'AVAILABLE' },
-    { tableNumber: 'T06', name: 'Table 06 - VIP Room', capacity: 8, floorZone: 'Private VIP', status: 'AVAILABLE' },
+    { tableNumber: 'T01', name: 'Table 01 - Lotus Window', capacity: 2, floorZone: 'Main Hall', tableShape: 'ROUND', posX: 1, posY: 1, status: 'AVAILABLE' },
+    { tableNumber: 'T02', name: 'Table 02 - Center Dining', capacity: 4, floorZone: 'Main Hall', tableShape: 'SQUARE', posX: 2, posY: 1, status: 'AVAILABLE' },
+    { tableNumber: 'T03', name: 'Table 03 - Family Booth', capacity: 6, floorZone: 'Main Hall', tableShape: 'RECTANGLE', posX: 3, posY: 1, status: 'AVAILABLE' },
+    { tableNumber: 'T04', name: 'Table 04 - Courtyard', capacity: 4, floorZone: 'Garden Patio', tableShape: 'ROUND', posX: 1, posY: 2, status: 'AVAILABLE' },
+    { tableNumber: 'T05', name: 'Table 05 - Frangipani Patio', capacity: 4, floorZone: 'Garden Patio', tableShape: 'ROUND', posX: 2, posY: 2, status: 'AVAILABLE' },
+    { tableNumber: 'T06', name: 'Table 06 - VIP Angkor Room', capacity: 8, floorZone: 'Private VIP', tableShape: 'VIP_BOOTH', posX: 3, posY: 2, status: 'AVAILABLE' },
+    { tableNumber: 'T07', name: 'Table 07 - Romdoul Corner', capacity: 2, floorZone: 'Main Hall', tableShape: 'ROUND', posX: 4, posY: 1, status: 'AVAILABLE' },
+    { tableNumber: 'T08', name: 'Table 08 - Terrace Pavilion', capacity: 6, floorZone: 'Garden Patio', tableShape: 'RECTANGLE', posX: 4, posY: 2, status: 'AVAILABLE' },
   ];
 
   // Backfill secure tableTokens on any existing tables that lack one
@@ -626,6 +668,9 @@ async function seedDatabase(options = { disconnect: true }) {
           tableToken,
           capacity: t.capacity,
           floorZone: t.floorZone,
+          tableShape: t.tableShape || 'RECTANGLE',
+          posX: t.posX || 0,
+          posY: t.posY || 0,
           status: t.status,
           isActive: true,
         },

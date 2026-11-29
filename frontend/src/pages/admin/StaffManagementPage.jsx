@@ -13,6 +13,7 @@ import {
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 const EMPTY_FORM = {
   fullName: '',
@@ -35,6 +36,7 @@ export default function StaffManagementPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
 
@@ -132,11 +134,12 @@ export default function StaffManagementPage() {
     }
   };
 
-  const handleDelete = async (u) => {
-    if (!window.confirm(`Delete staff account "${u.fullName}" (${u.email})?`)) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await api.delete(`/auth/users/${u.id}`);
-      toast.success(`Deleted ${u.fullName}`);
+      await api.delete(`/auth/users/${deleteTarget.id}`);
+      toast.success(`Deleted ${deleteTarget.fullName}`);
+      setDeleteTarget(null);
       fetchUsers();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete user');
@@ -295,7 +298,7 @@ export default function StaffManagementPage() {
                       {u.id !== currentUser?.id && (
                         <button
                           type="button"
-                          onClick={() => handleDelete(u)}
+                          onClick={() => setDeleteTarget(u)}
                           title="Delete Account"
                           className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
                         >
@@ -470,6 +473,14 @@ export default function StaffManagementPage() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Delete ${deleteTarget?.fullName}?`}
+        message={`This will permanently remove staff account ${deleteTarget?.email}.`}
+        confirmLabel="Delete Account"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

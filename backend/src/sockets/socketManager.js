@@ -26,6 +26,10 @@ function initSocket(httpServer, allowedOrigins) {
       socket.join('role:ADMIN');
     });
 
+    socket.on('join:cashier', () => {
+      socket.join('role:CASHIER');
+    });
+
     socket.on('join:order', (trackingToken) => {
       if (trackingToken) {
         socket.join(`order:${trackingToken}`);
@@ -48,7 +52,11 @@ function getIO() {
 
 function emitOrderEvent(eventName, orderPayload) {
   if (!io) return;
-  io.to('role:KITCHEN').to('role:ADMIN').to('role:SUPER_ADMIN').to('role:CASHIER').emit(eventName, orderPayload);
+  io.to('role:KITCHEN')
+    .to('role:ADMIN')
+    .to('role:SUPER_ADMIN')
+    .to('role:CASHIER')
+    .emit(eventName, orderPayload);
   if (orderPayload && orderPayload.trackingToken) {
     io.to(`order:${orderPayload.trackingToken}`).emit(eventName, orderPayload);
   }
@@ -65,9 +73,28 @@ function emitTableEvent(eventName, tablePayload) {
   io.emit(eventName, tablePayload);
 }
 
+function emitReservationEvent(eventName, reservationPayload) {
+  if (!io) return;
+  io.to('role:ADMIN')
+    .to('role:SUPER_ADMIN')
+    .to('role:CASHIER')
+    .emit(eventName, reservationPayload);
+}
+
+function emitNotificationToRoles(roles, notificationPayload) {
+  if (!io || !Array.isArray(roles)) return;
+  let broadcaster = io;
+  for (const r of roles) {
+    broadcaster = broadcaster.to(`role:${String(r).toUpperCase()}`);
+  }
+  broadcaster.emit('notification:new', notificationPayload);
+}
+
 module.exports = {
   initSocket,
   getIO,
   emitOrderEvent,
   emitTableEvent,
+  emitReservationEvent,
+  emitNotificationToRoles,
 };

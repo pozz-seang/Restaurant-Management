@@ -1,23 +1,30 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
       colors: {
         khmer: {
-          navy: '#152246',
-          navyDark: '#0d1630',
-          navyLight: '#213366',
-          gold: '#e5a91b',
-          goldBright: '#f4c44e',
-          goldDeep: '#b88310',
-          cream: '#faf8f3',
+          forest: '#164B3B',
+          forestDark: '#0F352A',
+          forestLight: '#1E634E',
+          cream: '#F8F5EE',
+          ivory: '#FAF9F5',
+          gold: '#C9A45C',
+          goldBright: '#DFC180',
+          goldDeep: '#A6833E',
+          charcoal: '#202824',
+          darkBg: '#111714',
+          darkCard: '#18211D',
+          darkBorder: '#27352E',
         },
       },
       fontFamily: {
-        sans: ['"Kantumruy Pro"', 'system-ui', '-apple-system', 'sans-serif'],
-        serif: ['"Cinzel"', '"Kantumruy Pro"', 'Georgia', 'serif'],
-        khmer: ['"Moul"', '"Kantumruy Pro"', 'serif'],
+        sans: ['"Plus Jakarta Sans"', '"Kantumruy Pro"', 'system-ui', '-apple-system', 'sans-serif'],
+        khmer: ['"Kantumruy Pro"', '"Plus Jakarta Sans"', 'sans-serif'],
+        serif: ['"Plus Jakarta Sans"', '"Kantumruy Pro"', 'Georgia', 'serif'],
+        moul: ['"Moul"', '"Kantumruy Pro"', 'serif'],
       },
     },
   },

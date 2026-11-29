@@ -19,6 +19,11 @@ async function getDashboardStats(req, res, next) {
     const createdAtFilter = buildDateFilter(startDate, endDate);
     const orderWhere = createdAtFilter ? { createdAt: createdAtFilter } : {};
 
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
     const [
       allOrders,
       totalMenuItems,
@@ -26,6 +31,7 @@ async function getDashboardStats(req, res, next) {
       allTables,
       recentOrdersRaw,
       orderItemsWithCategory,
+      reservationsTodayCount,
     ] = await Promise.all([
       prisma.order.findMany({
         where: orderWhere,
@@ -56,6 +62,12 @@ async function getDashboardStats(req, res, next) {
           order: { select: { status: true } },
         },
       }),
+      prisma.reservation.count({
+        where: {
+          reservationTime: { gte: todayStart, lte: todayEnd },
+          status: { in: ['CONFIRMED', 'ARRIVED', 'COMPLETED'] },
+        },
+      }),
     ]);
 
     const validOrders = allOrders.filter((o) => o.status !== 'CANCELLED');
@@ -63,9 +75,6 @@ async function getDashboardStats(req, res, next) {
     const paidSales = validOrders
       .filter((o) => o.paymentStatus === 'PAID')
       .reduce((sum, o) => sum + Number(o.totalAmount), 0);
-
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
 
     const todayOrders = allOrders.filter((o) => new Date(o.createdAt) >= todayStart);
     const todayValidOrders = todayOrders.filter((o) => o.status !== 'CANCELLED');
@@ -77,12 +86,16 @@ async function getDashboardStats(req, res, next) {
       ['NEW', 'ACCEPTED', 'CONFIRMED'].includes(o.status)
     ).length;
     const preparingOrders = allOrders.filter((o) => o.status === 'PREPARING').length;
+    const pendingKitchenOrders = pendingOrders + preparingOrders;
     const readyOrders = allOrders.filter((o) => ['READY', 'SERVED'].includes(o.status)).length;
     const completedOrders = allOrders.filter((o) => o.status === 'COMPLETED').length;
     const cancelledOrders = allOrders.filter((o) => o.status === 'CANCELLED').length;
     const activeTables = allTables.filter(
       (t) => t.isActive && (t.status === 'OCCUPIED' || t.status === 'RESERVED')
     ).length;
+    const availableTables = allTables.filter((t) => t.isActive && t.status === 'AVAILABLE').length;
+    const occupiedTables = allTables.filter((t) => t.isActive && t.status === 'OCCUPIED').length;
+    const reservedTables = allTables.filter((t) => t.isActive && t.status === 'RESERVED').length;
     const enabledTables = allTables.filter((t) => t.isActive).length;
 
     // Popular items calculation
@@ -140,12 +153,17 @@ async function getDashboardStats(req, res, next) {
           ordersToday,
           pendingOrders,
           preparingOrders,
+          pendingKitchenOrders,
           readyOrders,
           completedOrders,
           cancelledOrders,
+          reservationsToday: reservationsTodayCount,
           totalMenuItems,
           totalCategories,
           activeTables,
+          availableTables,
+          occupiedTables,
+          reservedTables,
           enabledTables,
           totalTables: allTables.length,
         },

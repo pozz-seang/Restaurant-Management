@@ -8,8 +8,10 @@ import {
   X,
 } from 'lucide-react';
 import api from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 
 export default function PaymentManagementPage() {
+  const toast = useToast();
   const [payments, setPayments] = useState([]);
   const [unpaidOrders, setUnpaidOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,15 +56,16 @@ export default function PaymentManagementPage() {
       await api.post('/payments', {
         orderId: selectedOrderId,
         paymentMethod,
-        confirmImmediately: ['CASH', 'COUNTER', 'MANUAL'].includes(paymentMethod),
+        confirmImmediately: ['CASH', 'COUNTER', 'MANUAL', 'CARD', 'KHQR'].includes(paymentMethod),
         notes,
       });
+      toast.success('Payment processed');
       setRecordModalOpen(false);
       setSelectedOrderId('');
       setNotes('');
       fetchPaymentsData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to record payment');
+      toast.error(err.response?.data?.message || 'Failed to record payment');
     }
   };
 
@@ -72,9 +75,10 @@ export default function PaymentManagementPage() {
         outcome: 'SUCCESS',
         notes: 'Confirmed by Cashier/Admin',
       });
+      toast.success('Payment confirmed');
       fetchPaymentsData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Confirmation failed');
+      toast.error(err.response?.data?.message || 'Confirmation failed');
     }
   };
 
@@ -86,11 +90,12 @@ export default function PaymentManagementPage() {
         refundAmount: Number(refundAmount),
         reason: refundReason.trim(),
       });
+      toast.success('Refund issued');
       setRefundTarget(null);
       setRefundReason('');
       fetchPaymentsData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Refund failed');
+      toast.error(err.response?.data?.message || 'Refund failed');
     }
   };
 
@@ -286,6 +291,8 @@ export default function PaymentManagementPage() {
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 >
                   <option value="CASH">Cash Payment (Confirm Immediately)</option>
+                  <option value="KHQR">Bakong KHQR (Confirm Immediately)</option>
+                  <option value="CARD">Card POS (Confirm Immediately)</option>
                   <option value="COUNTER">Pay at Counter POS (Confirm Immediately)</option>
                   <option value="MANUAL">Manual Bank/Transfer Confirmation</option>
                   <option value="ONLINE_SANDBOX">Online Payment (Sandbox Pending Confirmation)</option>

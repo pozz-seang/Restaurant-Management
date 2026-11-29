@@ -17,22 +17,26 @@ A full-stack, responsive **Digital Menu, QR Table Ordering, Kitchen Display Syst
 ## 2. System Modules & Routes
 
 ### Public Customer Experience
-- **Digital Menu (`/menu`)**: Mobile-first digital menu accessible directly or via table QR code (`/menu?table=<tableToken>` or `/menu?qr=<qrCode>`). Includes category filtering, search, popular/signature filters, availability badges, and dish customization (variants, extras, notes).
-- **Cart & Checkout**: Automatic table detection from QR token or manual table/takeaway selection, with backend-enforced pricing and availability validation.
-- **Live Order Tracker (`/track` & `/track/:reference`)**: Real-time order status updates powered by **Socket.IO**.
+- **Modern Khmer Homepage (`/`)**: Landing page with hero, Khmer hospitality intro, special offers, featured food & drinks, popular categories, quick reservation widget, opening hours, and contact details.
+- **Digital Menu (`/menu`)**: Mobile-first bilingual (Khmer + English) digital menu accessible directly or via table QR code (`/menu?table=<tableToken>` or `/menu?qr=<qrCode>`). Includes category filtering, search, popular/availability filters, inline cart quantity controls, dish customization, and Dine-In / Takeaway / Delivery checkout.
+- **Live Table Booking (`/reserve`)**: Cinema-seat-inspired interactive floor map showing table numbers, capacities, shapes, zones, and live status (`Available`, `Occupied`, `Reserved`, `Unavailable`) for any selected date, arrival time, and guest count. Automatically approves bookings with PostgreSQL `FOR UPDATE` row-locking concurrency protection, configurable duration & buffer times, and instant Admin/Cashier alerts.
+- **Customer Account (`/account`)**: Guest registration, login, personal booking history (with cancellation), and personal order history.
+- **Live Order Tracker (`/track` & `/track/:reference`)**: Real-time 6-stage order status updates (`NEW` → `ACCEPTED` → `PREPARING` → `READY` → `SERVED` → `COMPLETED`) powered by **Socket.IO**.
 
-### Staff & Admin Portal (`/admin`)
-- **Executive Dashboard (`/admin/dashboard`)**: KPI cards (sales, orders, pending/completed/cancelled counts, menu items, categories, active tables), 7-day revenue chart, popular dishes ranking, and recent orders.
-- **Kitchen Display System — KDS (`/admin/kitchen`)**: Real-time Socket.IO ticket board with elapsed timers and status progression (`NEW` → `CONFIRMED` → `PREPARING` → `READY` → `SERVED`).
-- **Order Management (`/admin/orders`)**: Search, filter by date/status, inspect order items, update statuses, cancel with audit reason, and print receipts.
-- **Menu Management (`/admin/menu`)**: Full CRUD with image uploads, category assignment, availability toggles, popular badges, variants, and extras.
-- **Category Management (`/admin/categories`)**: Create, edit, reorder, and enable/disable categories with image uploads.
-- **Table & Floor Plan (`/admin/tables`)**: Visual floor layout with table statuses (`AVAILABLE`, `OCCUPIED`, `RESERVED`, `CLEANING`) and reservations.
+### Staff, Cashier, Kitchen & Admin Portal (`/admin`)
+- **Executive Dashboard (`/admin/dashboard`)**: KPI cards (today's revenue, orders, reservations, available/occupied tables, pending kitchen orders), 7-day sales chart, popular dishes ranking, and recent orders.
+- **Cashier Desk (`/admin/cashier`)**: Dedicated POS desk for open bills, authorized discounts, `CASH`/`KHQR`/`CARD`/`COUNTER`/`ONLINE_SANDBOX` payments, table status, reservations check-in, and printable receipts.
+- **Kitchen Display System — KDS (`/admin/kitchen`)**: Real-time Socket.IO ticket board with live timers, sound alerts, and status progression (`NEW` → `ACCEPTED` → `PREPARING` → `READY` → `SERVED`).
+- **Live Table Booking & Reservations (`/admin/live-booking` & `/admin/reservations`)**: Staff floor map booking desk, search/date/status filters, and reservation lifecycle (`CONFIRMED`, `ARRIVED`, `COMPLETED`, `NO_SHOW`, `CANCELLED`).
+- **Order Management (`/admin/orders`)**: Search, filter by date/status/table, inspect order items, update statuses, cancel with audit reason, and print receipts.
+- **Menu & Category Management (`/admin/menu` & `/admin/categories`)**: Full bilingual (Khmer + English) CRUD with image uploads, stock & availability toggles, variants, and extras.
+- **Table & Floor Plan (`/admin/tables`)**: Visual floor layout with table shapes (`ROUND`, `SQUARE`, `RECTANGLE`, `VIP_BOOTH`), statuses, and configurable reservation duration/buffer settings.
 - **QR Code Studio (`/admin/qr-codes`)**: Generate restaurant-wide and table-specific QR codes, preview, download PNG/PDF, print standees, regenerate tokens, and toggle active status.
-- **Payment & Cashier Desk (`/admin/payments`)**: Cash, Pay at Counter, Manual Confirmation, Configurable Online Payment Sandbox, and full/partial refunds.
-- **Staff & Roles (`/admin/staff`)**: Super Admin user/role management and security audit trail.
+- **Payment History (`/admin/payments`)**: Full payment & transaction ledger with refunds.
+- **Customer & Staff Management (`/admin/customers` & `/admin/staff`)**: Customer history insights, staff/role CRUD, and security audit trail.
+- **Notification Center (`/admin/notifications`)**: Real-time reservation & order notification history with sound mute toggle, unread count, and click-through reservation details.
 - **Reports & Analytics (`/admin/reports`)**: Daily, weekly, monthly, and annual sales breakdowns, category/payment analytics, best-selling items, and PDF/CSV exports.
-- **Restaurant Settings (`/admin/settings`)**: Restaurant profile, currency, tax %, service charge %, menu visibility, and ordering toggles.
+- **Restaurant Settings (`/admin/settings`)**: Restaurant profile, special offers, currency, tax %, service charge %, reservation timing, and delivery/takeaway/menu toggles.
 
 ---
 

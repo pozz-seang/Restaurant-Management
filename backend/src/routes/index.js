@@ -31,6 +31,7 @@ router.post('/auth/logout', optionalAuth, authController.logout);
 router.get('/auth/me', authenticate, authController.getMe);
 router.get('/auth/roles', authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'), authController.listRoles);
 router.get('/auth/users', authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'), authController.listUsers);
+router.get('/auth/customers', authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN', 'CASHIER'), authController.listCustomers);
 router.post('/auth/users', authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'), authController.createStaffUser);
 router.put('/auth/users/:id', authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'), authController.updateStaffUser);
 router.post('/auth/users/:id/reset-password', authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'), authController.resetStaffPassword);
@@ -123,7 +124,8 @@ router.delete(
 );
 
 // 6. Tables & Reservations Routes
-router.get('/tables', tableController.getTables);
+router.get('/tables', optionalAuth, tableController.getTables);
+router.get('/tables/availability', tableController.getTableAvailability);
 router.get(
   '/tables/reservations',
   authenticate,
@@ -135,6 +137,22 @@ router.post(
   optionalAuth,
   tableController.createReservation
 );
+router.put(
+  '/tables/reservations/:id/status',
+  authenticate,
+  tableController.updateReservationStatus
+);
+router.get(
+  '/reservations',
+  authenticate,
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'CASHIER'),
+  tableController.getReservations
+);
+router.get('/reservations/my', authenticate, tableController.getMyReservations);
+router.get('/reservations/lookup/:reservationNumber', optionalAuth, tableController.lookupReservation);
+router.get('/reservations/:id', authenticate, tableController.getReservationById);
+router.post('/reservations', optionalAuth, tableController.createReservation);
+router.put('/reservations/:id/status', authenticate, tableController.updateReservationStatus);
 router.post(
   '/tables',
   authenticate,
@@ -158,6 +176,7 @@ router.delete(
 router.post('/orders', optionalAuth, orderController.createOrder);
 router.get('/orders/track/:reference', orderController.trackOrderByReference);
 router.get('/orders/history', orderController.getCustomerOrderHistory);
+router.get('/orders/my', authenticate, orderController.getMyOrders);
 router.get(
   '/orders',
   authenticate,
@@ -174,6 +193,12 @@ router.put(
   authenticate,
   authorizeRoles('SUPER_ADMIN', 'ADMIN', 'CASHIER', 'KITCHEN'),
   orderController.updateOrderStatus
+);
+router.put(
+  '/orders/:id/discount',
+  authenticate,
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'CASHIER'),
+  orderController.applyOrderDiscount
 );
 router.post(
   '/orders/:id/cancel',
@@ -269,16 +294,44 @@ router.post(
 );
 
 // 11. Notifications Routes
+function buildNotificationScope(user) {
+  if (user.role === 'SUPER_ADMIN') {
+    return { OR: [{ targetRole: { in: ['SUPER_ADMIN', 'ADMIN'] } }, { userId: user.id }] };
+  }
+  if (user.role === 'ADMIN' || user.role === 'CASHIER' || user.role === 'KITCHEN') {
+    return { OR: [{ targetRole: user.role }, { userId: user.id }] };
+  }
+  return { userId: user.id };
+}
+
 router.get('/notifications', authenticate, async (req, res, next) => {
   try {
     const notifications = await prisma.notification.findMany({
-      where: {
-        OR: [{ targetRole: req.user.role }, { targetRole: null }, { userId: req.user.id }],
+      where: buildNotificationScope(req.user),
+      include: {
+        reservation: { include: { table: true } },
+        order: { include: { table: true } },
       },
       orderBy: { createdAt: 'desc' },
-      take: 30,
+      take: 60,
     });
     res.json({ success: true, data: notifications });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/notifications/:id/read', authenticate, async (req, res, next) => {
+  try {
+    const scope = buildNotificationScope(req.user);
+    const updated = await prisma.notification.updateMany({
+      where: { id: req.params.id, ...scope },
+      data: { isRead: true },
+    });
+    if (updated.count === 0) {
+      return res.status(404).json({ success: false, message: 'Notification not found.' });
+    }
+    res.json({ success: true, message: 'Notification marked as read' });
   } catch (err) {
     next(err);
   }
@@ -288,7 +341,7 @@ router.put('/notifications/read-all', authenticate, async (req, res, next) => {
   try {
     await prisma.notification.updateMany({
       where: {
-        OR: [{ targetRole: req.user.role }, { targetRole: null }, { userId: req.user.id }],
+        ...buildNotificationScope(req.user),
         isRead: false,
       },
       data: { isRead: true },

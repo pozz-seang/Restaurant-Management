@@ -28,12 +28,14 @@ function formatMenuItem(item) {
 const menuItemSchema = z.object({
   categoryId: z.string().min(1, 'Category is required'),
   name: z.string().min(1, 'Food item name is required'),
+  nameKh: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
   price: z.coerce.number().positive('Price must be greater than zero'),
   imageUrl: z.string().optional().nullable(),
   isAvailable: z.boolean().optional(),
   isPopular: z.boolean().optional(),
   prepTimeMinutes: z.coerce.number().int().positive().optional(),
+  stockCount: z.coerce.number().int().nonnegative().optional().nullable(),
   calories: z.coerce.number().int().optional().nullable(),
   allergens: z.string().optional().nullable(),
   variants: z
@@ -74,6 +76,7 @@ async function getMenuItems(req, res, next) {
       const q = search.trim();
       where.OR = [
         { name: { contains: q, mode: 'insensitive' } },
+        { nameKh: { contains: q, mode: 'insensitive' } },
         { description: { contains: q, mode: 'insensitive' } },
       ];
     }
@@ -148,6 +151,7 @@ async function createMenuItem(req, res, next) {
         restaurantId: restaurant.id,
         categoryId: parsed.categoryId,
         name: parsed.name.trim(),
+        nameKh: parsed.nameKh?.trim() || null,
         slug,
         description: parsed.description || null,
         price: parsed.price,
@@ -155,6 +159,7 @@ async function createMenuItem(req, res, next) {
         isAvailable: parsed.isAvailable !== undefined ? parsed.isAvailable : true,
         isPopular: parsed.isPopular !== undefined ? parsed.isPopular : false,
         prepTimeMinutes: parsed.prepTimeMinutes || 15,
+        stockCount: parsed.stockCount !== undefined ? parsed.stockCount : null,
         calories: parsed.calories || null,
         allergens: parsed.allergens || null,
         images: parsed.imageUrl
@@ -228,12 +233,14 @@ async function updateMenuItem(req, res, next) {
     const {
       categoryId,
       name,
+      nameKh,
       description,
       price,
       imageUrl,
       isAvailable,
       isPopular,
       prepTimeMinutes,
+      stockCount,
       calories,
       allergens,
       variants,
@@ -273,12 +280,16 @@ async function updateMenuItem(req, res, next) {
       data: {
         ...(categoryId !== undefined && { categoryId }),
         ...(name !== undefined && { name: name.trim() }),
+        ...(nameKh !== undefined && { nameKh: nameKh ? nameKh.trim() : null }),
         ...(description !== undefined && { description }),
         ...(price !== undefined && { price: Number(price) }),
         ...(imageUrl !== undefined && { imageUrl }),
         ...(isAvailable !== undefined && { isAvailable: Boolean(isAvailable) }),
         ...(isPopular !== undefined && { isPopular: Boolean(isPopular) }),
         ...(prepTimeMinutes !== undefined && { prepTimeMinutes: Number(prepTimeMinutes) }),
+        ...(stockCount !== undefined && {
+          stockCount: stockCount === '' || stockCount === null ? null : Number(stockCount),
+        }),
         ...(calories !== undefined && { calories: calories ? Number(calories) : null }),
         ...(allergens !== undefined && { allergens }),
       },

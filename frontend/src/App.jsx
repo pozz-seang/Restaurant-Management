@@ -5,20 +5,28 @@ import { useAuth } from './context/AuthContext';
 import CustomerLayout from './layouts/CustomerLayout';
 import AdminLayout from './layouts/AdminLayout';
 
+import HomePage from './pages/customer/HomePage';
 import DigitalMenuPage from './pages/customer/DigitalMenuPage';
+import LiveBookingPage from './pages/customer/LiveBookingPage';
 import OrderTrackingPage from './pages/customer/OrderTrackingPage';
+import CustomerAccountPage from './pages/customer/CustomerAccountPage';
 import LoginPage from './pages/auth/LoginPage';
 
 import DashboardPage from './pages/admin/DashboardPage';
+import CashierDashboardPage from './pages/admin/CashierDashboardPage';
 import MenuManagementPage from './pages/admin/MenuManagementPage';
 import CategoryManagementPage from './pages/admin/CategoryManagementPage';
 import QrCodeManagementPage from './pages/admin/QrCodeManagementPage';
 import TableManagementPage from './pages/admin/TableManagementPage';
+import AdminLiveBookingPage from './pages/admin/AdminLiveBookingPage';
+import ReservationsPage from './pages/admin/ReservationsPage';
 import KitchenDashboardPage from './pages/admin/KitchenDashboardPage';
 import OrderManagementPage from './pages/admin/OrderManagementPage';
 import PaymentManagementPage from './pages/admin/PaymentManagementPage';
+import CustomerManagementPage from './pages/admin/CustomerManagementPage';
 import ReportsAnalyticsPage from './pages/admin/ReportsAnalyticsPage';
 import StaffManagementPage from './pages/admin/StaffManagementPage';
+import NotificationsPage from './pages/admin/NotificationsPage';
 import RestaurantSettingsPage from './pages/admin/RestaurantSettingsPage';
 
 function ProtectedRoute({ allowedRoles, children }) {
@@ -26,8 +34,8 @@ function ProtectedRoute({ allowedRoles, children }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF9F5] dark:bg-[#111714]">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#C9A45C]/30 border-t-[#164B3B]" />
       </div>
     );
   }
@@ -50,13 +58,16 @@ export default function App() {
 
   return (
     <Routes>
-      {/* Customer Digital Menu & Ordering Routes (No Account Required) */}
+      {/* Customer Website, Digital Menu, Live Table Booking & Tracking Routes */}
       <Route element={<CustomerLayout onOpenCart={() => setCartOpen(true)} />}>
-        <Route path="/" element={<Navigate to="/menu" replace />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/home" element={<HomePage />} />
         <Route
           path="/menu"
           element={<DigitalMenuPage cartOpen={cartOpen} setCartOpen={setCartOpen} />}
         />
+        <Route path="/reserve" element={<LiveBookingPage />} />
+        <Route path="/account" element={<CustomerAccountPage />} />
         <Route path="/track" element={<OrderTrackingPage />} />
         <Route path="/track/:reference" element={<OrderTrackingPage />} />
       </Route>
@@ -64,7 +75,7 @@ export default function App() {
       {/* Staff Authentication */}
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Protected Staff, Kitchen & Admin Management System */}
+      {/* Protected Staff, Kitchen, Cashier & Admin Management System */}
       <Route
         path="/admin"
         element={
@@ -79,6 +90,14 @@ export default function App() {
           element={
             <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
               <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="cashier"
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
+              <CashierDashboardPage />
             </ProtectedRoute>
           }
         />
@@ -99,6 +118,30 @@ export default function App() {
           }
         />
         <Route
+          path="live-booking"
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
+              <AdminLiveBookingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="reservations"
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
+              <ReservationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="tables"
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
+              <TableManagementPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="menu"
           element={
             <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
@@ -111,14 +154,6 @@ export default function App() {
           element={
             <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
               <CategoryManagementPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="tables"
-          element={
-            <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
-              <TableManagementPage />
             </ProtectedRoute>
           }
         />
@@ -139,6 +174,14 @@ export default function App() {
           }
         />
         <Route
+          path="customers"
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
+              <CustomerManagementPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="staff"
           element={
             <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
@@ -155,6 +198,14 @@ export default function App() {
           }
         />
         <Route
+          path="notifications"
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER', 'KITCHEN']}>
+              <NotificationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="settings"
           element={
             <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
@@ -164,7 +215,7 @@ export default function App() {
         />
       </Route>
 
-      <Route path="*" element={<Navigate to="/menu" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

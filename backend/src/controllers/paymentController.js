@@ -1,6 +1,6 @@
 const { z } = require('zod');
 const { prisma } = require('../config/db');
-const { emitOrderEvent } = require('../sockets/socketManager');
+const { emitOrderEvent, emitTableEvent } = require('../sockets/socketManager');
 const { logAudit } = require('../utils/auditLogger');
 
 function formatPayment(p) {
@@ -27,9 +27,10 @@ function formatPayment(p) {
 
 const createPaymentSchema = z.object({
   orderId: z.string().min(1, 'Order ID is required'),
-  paymentMethod: z.enum(['CASH', 'COUNTER', 'MANUAL', 'ONLINE_SANDBOX', 'CARD']),
+  paymentMethod: z.enum(['CASH', 'COUNTER', 'MANUAL', 'ONLINE_SANDBOX', 'CARD', 'KHQR']),
   amount: z.coerce.number().positive().optional(),
   confirmImmediately: z.boolean().optional().default(false),
+  completeOrder: z.boolean().optional().default(false),
   externalReference: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
@@ -116,11 +117,11 @@ async function createPayment(req, res, next) {
       req.user && ['SUPER_ADMIN', 'ADMIN', 'CASHIER'].includes(req.user.role);
 
     // Online payments NEVER mark as PAID without explicit sandbox/provider confirmation
-    // Cash/Counter/Manual payments only mark as PAID immediately if confirmed by authorized staff
+    // Cash/Counter/Manual/Card/KHQR payments only mark as PAID immediately if confirmed by authorized staff
     const isPaidNow =
       isStaff &&
       parsed.confirmImmediately === true &&
-      ['CASH', 'COUNTER', 'MANUAL'].includes(parsed.paymentMethod);
+      ['CASH', 'COUNTER', 'MANUAL', 'CARD', 'KHQR'].includes(parsed.paymentMethod);
 
     const txRef = `TXN-${parsed.paymentMethod.slice(0, 4)}-${Date.now()}-${Math.floor(
       100 + Math.random() * 900
@@ -129,59 +130,99 @@ async function createPayment(req, res, next) {
     const providerName =
       parsed.paymentMethod === 'ONLINE_SANDBOX' || parsed.paymentMethod === 'CARD'
         ? configuredProvider
+        : parsed.paymentMethod === 'KHQR'
+        ? 'BAKONG_KHQR'
         : 'INTERNAL';
 
-    const payment = await prisma.payment.create({
-      data: {
-        orderId: order.id,
-        paymentMethod: parsed.paymentMethod,
-        amount: paymentAmount,
-        status: isPaidNow ? 'PAID' : 'PENDING',
-        refundStatus: 'NONE',
-        transactionRef: txRef,
-        provider: providerName,
-        paidAt: isPaidNow ? new Date() : null,
-        processedById: req.user?.id || null,
-        notes: parsed.notes || null,
-        transactions: {
-          create: [
-            {
-              transactionType: isPaidNow ? 'MANUAL_CONFIRM' : 'CHARGE',
-              provider: providerName,
-              externalReference: parsed.externalReference || txRef,
-              amount: paymentAmount,
-              status: isPaidNow ? 'SUCCESS' : 'INITIATED',
-              rawPayload: JSON.stringify({
-                initiatedBy: req.user ? req.user.email : 'CUSTOMER',
-                paymentMethod: parsed.paymentMethod,
+    const { payment, updatedOrder, freedTable } = await prisma.$transaction(async (tx) => {
+      const pmt = await tx.payment.create({
+        data: {
+          orderId: order.id,
+          paymentMethod: parsed.paymentMethod,
+          amount: paymentAmount,
+          status: isPaidNow ? 'PAID' : 'PENDING',
+          refundStatus: 'NONE',
+          transactionRef: txRef,
+          provider: providerName,
+          paidAt: isPaidNow ? new Date() : null,
+          processedById: req.user?.id || null,
+          notes: parsed.notes || null,
+          transactions: {
+            create: [
+              {
+                transactionType: isPaidNow ? 'MANUAL_CONFIRM' : 'CHARGE',
                 provider: providerName,
-              }),
-            },
-          ],
+                externalReference: parsed.externalReference || txRef,
+                amount: paymentAmount,
+                status: isPaidNow ? 'SUCCESS' : 'INITIATED',
+                rawPayload: JSON.stringify({
+                  initiatedBy: req.user ? req.user.email : 'CUSTOMER',
+                  paymentMethod: parsed.paymentMethod,
+                  provider: providerName,
+                }),
+              },
+            ],
+          },
         },
-      },
-      include: {
-        order: true,
-        transactions: true,
-      },
+        include: {
+          order: true,
+          transactions: true,
+        },
+      });
+
+      const shouldComplete = isPaidNow && parsed.completeOrder && order.status !== 'CANCELLED';
+      const ord = await tx.order.update({
+        where: { id: order.id },
+        data: {
+          paymentStatus: isPaidNow ? 'PAID' : 'PENDING',
+          ...(shouldComplete && {
+            status: 'COMPLETED',
+            completedAt: new Date(),
+            processedById: req.user?.id || order.processedById,
+            statusHistory: {
+              create: {
+                fromStatus: order.status,
+                toStatus: 'COMPLETED',
+                changedById: req.user?.id || null,
+                note: `Payment received via ${parsed.paymentMethod} (${txRef})`,
+              },
+            },
+          }),
+        },
+        include: { table: true, items: { include: { extras: true } }, payments: true },
+      });
+
+      let tbl = null;
+      if (shouldComplete && ord.tableId) {
+        const activeOrdersOnTable = await tx.order.count({
+          where: {
+            tableId: ord.tableId,
+            id: { not: ord.id },
+            status: { in: ['NEW', 'ACCEPTED', 'CONFIRMED', 'PREPARING', 'READY', 'SERVED'] },
+          },
+        });
+        if (activeOrdersOnTable === 0) {
+          tbl = await tx.restaurantTable.update({
+            where: { id: ord.tableId },
+            data: { status: 'AVAILABLE' },
+          });
+        }
+      }
+
+      return { payment: pmt, updatedOrder: ord, freedTable: tbl };
     });
 
-    await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: isPaidNow ? 'PAID' : 'PENDING',
-      },
-    });
-
-    const updatedOrder = await prisma.order.findUnique({
-      where: { id: order.id },
-      include: { table: true, items: { include: { extras: true } }, payments: true },
-    });
+    if (freedTable) {
+      emitTableEvent('table:updated', freedTable);
+    }
 
     emitOrderEvent('payment:updated', {
       payment: formatPayment(payment),
       order: updatedOrder,
     });
+    if (updatedOrder.status === 'COMPLETED') {
+      emitOrderEvent('order:updated', updatedOrder);
+    }
 
     if (req.user) {
       await logAudit({

@@ -14,13 +14,21 @@ const VALID_ORDER_STATUSES = [
   'CANCELLED',
 ];
 
-const KITCHEN_ALLOWED_STATUSES = ['ACCEPTED', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED'];
+const KITCHEN_ALLOWED_STATUSES = [
+  'ACCEPTED',
+  'CONFIRMED',
+  'PREPARING',
+  'READY',
+  'SERVED',
+  'COMPLETED',
+];
 
 function formatOrder(order) {
   if (!order) return null;
   return {
     ...order,
     subtotal: Number(order.subtotal),
+    discountAmount: Number(order.discountAmount || 0),
     taxAmount: Number(order.taxAmount),
     serviceChargeAmount: Number(order.serviceChargeAmount),
     totalAmount: Number(order.totalAmount),
@@ -50,9 +58,10 @@ const createOrderSchema = z.object({
   tableNumber: z.string().optional().nullable(),
   tableId: z.string().optional().nullable(),
   idempotencyKey: z.string().max(128).optional().nullable(),
-  orderType: z.enum(['DINE_IN', 'TAKEAWAY']).default('DINE_IN'),
+  orderType: z.enum(['DINE_IN', 'TAKEAWAY', 'DELIVERY']).default('DINE_IN'),
   customerName: z.string().max(120).optional().nullable(),
   customerPhone: z.string().max(40).optional().nullable(),
+  deliveryAddress: z.string().max(400).optional().nullable(),
   specialInstructions: z.string().max(500).optional().nullable(),
   items: z
     .array(
@@ -313,12 +322,16 @@ async function createOrder(req, res, next) {
           trackingToken,
           idempotencyKey,
           tableId: tableRecord ? tableRecord.id : null,
+          userId: req.user?.id || null,
           orderType: parsed.orderType,
-          customerName: parsed.customerName?.trim() || 'Guest Customer',
+          customerName: parsed.customerName?.trim() || req.user?.fullName || 'Guest Customer',
           customerPhone: parsed.customerPhone?.trim() || null,
+          deliveryAddress:
+            parsed.orderType === 'DELIVERY' ? parsed.deliveryAddress?.trim() || null : null,
           specialInstructions: parsed.specialInstructions?.trim() || null,
           status: 'NEW',
           subtotal,
+          discountAmount: 0,
           taxAmount,
           serviceChargeAmount,
           totalAmount,
@@ -333,6 +346,8 @@ async function createOrder(req, res, next) {
               changedById: req.user?.id || null,
               note: tableRecord
                 ? `Order submitted from Table ${tableRecord.tableNumber}`
+                : parsed.orderType === 'DELIVERY'
+                ? 'Delivery order submitted'
                 : 'Takeaway order submitted',
             },
           },
@@ -361,7 +376,11 @@ async function createOrder(req, res, next) {
           targetRole: 'KITCHEN',
           title: `New Order #${order.orderNumber}`,
           message: `${
-            tableRecord ? `Table ${tableRecord.tableNumber}` : 'Takeaway'
+            tableRecord
+              ? `Table ${tableRecord.tableNumber}`
+              : parsed.orderType === 'DELIVERY'
+              ? 'Delivery'
+              : 'Takeaway'
           } - ${order.items.length} item(s) ($${totalAmount.toFixed(2)})`,
           type: 'NEW_ORDER',
           orderId: order.id,
@@ -612,17 +631,29 @@ async function updateOrderStatus(req, res, next) {
       });
 
       if (status === 'READY') {
-        await tx.notification.create({
-          data: {
-            restaurantId: ord.restaurantId,
-            targetRole: 'ADMIN',
-            title: `Order Ready: #${ord.orderNumber}`,
-            message: `${
-              ord.table ? `Table ${ord.table.tableNumber}` : 'Takeaway'
-            } order is ready for service!`,
-            type: 'ORDER_READY',
-            orderId: ord.id,
-          },
+        await tx.notification.createMany({
+          data: [
+            {
+              restaurantId: ord.restaurantId,
+              targetRole: 'ADMIN',
+              title: `Order Ready: #${ord.orderNumber}`,
+              message: `${
+                ord.table ? `Table ${ord.table.tableNumber}` : ord.orderType
+              } order is ready for service!`,
+              type: 'ORDER_READY',
+              orderId: ord.id,
+            },
+            {
+              restaurantId: ord.restaurantId,
+              targetRole: 'CASHIER',
+              title: `Order Ready: #${ord.orderNumber}`,
+              message: `${
+                ord.table ? `Table ${ord.table.tableNumber}` : ord.orderType
+              } order is ready for billing/service!`,
+              type: 'ORDER_READY',
+              orderId: ord.id,
+            },
+          ],
         });
       }
 
@@ -744,12 +775,100 @@ async function cancelOrder(req, res, next) {
   }
 }
 
+async function getMyOrders(req, res, next) {
+  try {
+    const orders = await prisma.order.findMany({
+      where: { userId: req.user.id },
+      include: {
+        table: true,
+        items: { include: { extras: true } },
+        payments: true,
+        statusHistory: { orderBy: { createdAt: 'asc' } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return res.json({ success: true, data: orders.map(formatOrder) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function applyOrderDiscount(req, res, next) {
+  try {
+    const { id } = req.params;
+    const schema = z.object({
+      discountAmount: z.coerce.number().min(0, 'Discount cannot be negative'),
+      discountReason: z.string().max(200).optional().nullable(),
+    });
+    const parsed = schema.parse(req.body);
+
+    const existing = await prisma.order.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+    if (existing.paymentStatus === 'PAID') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot modify discount on an order that has already been paid.',
+      });
+    }
+
+    const subtotal = Number(existing.subtotal);
+    const maxDiscount = subtotal + Number(existing.taxAmount) + Number(existing.serviceChargeAmount);
+    const discountAmount = Math.min(Number(parsed.discountAmount), maxDiscount);
+    const totalAmount = Number(
+      Math.max(
+        0,
+        subtotal - discountAmount + Number(existing.taxAmount) + Number(existing.serviceChargeAmount)
+      ).toFixed(2)
+    );
+
+    const updated = await prisma.order.update({
+      where: { id },
+      data: {
+        discountAmount,
+        discountReason: parsed.discountReason?.trim() || 'Authorized staff discount',
+        totalAmount,
+      },
+      include: {
+        table: true,
+        items: { include: { extras: true } },
+        payments: true,
+        statusHistory: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+
+    const formatted = formatOrder(updated);
+    emitOrderEvent('order:updated', formatted);
+
+    await logAudit({
+      userId: req.user?.id,
+      action: 'APPLY_DISCOUNT',
+      entityType: 'Order',
+      entityId: updated.id,
+      details: { orderNumber: updated.orderNumber, discountAmount, reason: updated.discountReason },
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Discount applied successfully',
+      data: formatted,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   createOrder,
   getOrders,
   getOrderById,
   trackOrderByReference,
   getCustomerOrderHistory,
+  getMyOrders,
   updateOrderStatus,
+  applyOrderDiscount,
   cancelOrder,
 };

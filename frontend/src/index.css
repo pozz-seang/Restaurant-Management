@@ -5,12 +5,18 @@
 @layer base {
   html,
   body {
-    font-family: 'Kantumruy Pro', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Kantumruy Pro', system-ui, -apple-system, sans-serif;
     font-weight: 500;
     overflow-x: hidden;
     touch-action: manipulation;
-    background-color: #faf8f3;
-    color: #152246;
+    background-color: #faf9f5;
+    color: #202824;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #111714;
+    color: #f8f5ee;
   }
 
   h1,
@@ -18,34 +24,54 @@
   h3,
   h4 {
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
 }
 
 .font-khmer-moul {
   font-family: 'Moul', 'Kantumruy Pro', serif;
+  line-height: 1.5;
+}
+
+.font-khmer-body {
+  font-family: 'Kantumruy Pro', 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.65;
 }
 
 .font-brand-serif {
-  font-family: 'Cinzel', 'Kantumruy Pro', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', 'Kantumruy Pro', sans-serif;
+  letter-spacing: 0.04em;
 }
 
-/* Subtle Modern Khmer Geometric Diamond Pattern (Angkor Kbach Accent) */
+/* Modern Khmer Cultural Geometric Lattice (Deep Forest Green + Khmer Gold Kbach) */
 .khmer-lattice-bg {
-  background-color: #152246;
+  background-color: #164b3b;
   background-image:
-    radial-gradient(circle at 20% 20%, rgba(244, 196, 78, 0.14) 0%, transparent 45%),
-    radial-gradient(circle at 80% 80%, rgba(229, 169, 27, 0.12) 0%, transparent 45%),
-    linear-gradient(135deg, rgba(244, 196, 78, 0.06) 25%, transparent 25%),
-    linear-gradient(225deg, rgba(244, 196, 78, 0.06) 25%, transparent 25%),
-    linear-gradient(45deg, rgba(244, 196, 78, 0.06) 25%, transparent 25%),
-    linear-gradient(315deg, rgba(244, 196, 78, 0.06) 25%, #152246 25%);
+    radial-gradient(circle at 20% 20%, rgba(201, 164, 92, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(201, 164, 92, 0.12) 0%, transparent 45%),
+    linear-gradient(135deg, rgba(201, 164, 92, 0.05) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(201, 164, 92, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, rgba(201, 164, 92, 0.05) 25%, transparent 25%),
+    linear-gradient(315deg, rgba(201, 164, 92, 0.05) 25%, #164b3b 25%);
   background-position: 0 0, 0 0, 18px 0, 18px 0, 0 0, 0 0;
   background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px, 36px 36px, 36px 36px;
 }
 
 .khmer-gold-trim {
-  background: linear-gradient(90deg, #b88310 0%, #f4c44e 35%, #e5a91b 65%, #b88310 100%);
+  background: linear-gradient(90deg, #a6833e 0%, #dfc180 35%, #c9a45c 65%, #a6833e 100%);
+}
+
+.khmer-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.khmer-divider::before,
+.khmer-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 164, 92, 0.55), transparent);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -88,10 +114,10 @@
   }
 }
 
-@keyframes drawerSlideRight {
+@keyframes contentFadeSlide {
   from {
-    opacity: 0.6;
-    transform: translate3d(100%, 0, 0);
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -105,7 +131,7 @@
 }
 
 .animate-sheet-up {
-  animation: sheetSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sheetSlideUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -123,23 +149,6 @@
   overscroll-behavior: contain;
 }
 
-.animate-drawer-right {
-  animation: drawerSlideRight 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
-  overscroll-behavior: contain;
-}
-
-@keyframes contentFadeSlide {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 .animate-content-fade {
   animation: contentFadeSlide 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
@@ -149,7 +158,6 @@
   .animate-backdrop-in,
   .animate-sheet-up,
   .animate-modal-in,
-  .animate-drawer-right,
   .animate-content-fade {
     animation: none !important;
   }

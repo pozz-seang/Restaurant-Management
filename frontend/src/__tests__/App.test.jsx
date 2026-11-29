@@ -2,9 +2,13 @@ import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { AuthProvider } from '../context/AuthContext';
+import { ThemeProvider } from '../context/ThemeContext';
 import { CartProvider, useCart } from '../context/CartContext';
 import { ToastProvider } from '../context/ToastContext';
 import ReceiptModal from '../components/ReceiptModal';
+import InteractiveTableMap from '../components/InteractiveTableMap';
+import ConfirmDialog from '../components/ConfirmDialog';
 import CustomerLayout from '../layouts/CustomerLayout';
 
 function CartTester() {
@@ -141,11 +145,15 @@ describe('SRE KHMER Frontend Component & Context Tests', () => {
   it('renders CustomerLayout with SRE KHMER brand, Book Table modal, and ZERO Staff Portal links', () => {
     render(
       <MemoryRouter initialEntries={['/menu']}>
-        <ToastProvider>
-          <CartProvider>
-            <CustomerLayout onOpenCart={() => {}} />
-          </CartProvider>
-        </ToastProvider>
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <CartProvider>
+                <CustomerLayout onOpenCart={() => {}} />
+              </CartProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </MemoryRouter>
     );
 
@@ -155,5 +163,87 @@ describe('SRE KHMER Frontend Component & Context Tests', () => {
 
     fireEvent.click(screen.getAllByText('Book Table')[0]);
     expect(screen.getByText('Reserve a Dining Table')).toBeTruthy();
+  });
+
+  it('renders InteractiveTableMap with available/occupied/reserved/unavailable tables and prevents selecting disabled tables', () => {
+    const selectedIds = [];
+    const sampleTables = [
+      {
+        id: 't-1',
+        tableNumber: 'T01',
+        name: 'Lotus Window',
+        capacity: 2,
+        floorZone: 'Main Hall',
+        tableShape: 'ROUND',
+        bookingStatus: 'AVAILABLE',
+        isBookable: true,
+      },
+      {
+        id: 't-2',
+        tableNumber: 'T02',
+        name: 'Center Dining',
+        capacity: 4,
+        floorZone: 'Main Hall',
+        tableShape: 'SQUARE',
+        bookingStatus: 'RESERVED',
+        isBookable: false,
+        unavailableReason: 'Reserved for an overlapping time slot',
+      },
+      {
+        id: 't-3',
+        tableNumber: 'T03',
+        name: 'VIP Room',
+        capacity: 8,
+        floorZone: 'Private VIP',
+        tableShape: 'VIP_BOOTH',
+        bookingStatus: 'OCCUPIED',
+        isBookable: false,
+        unavailableReason: 'Currently occupied by dining guests',
+      },
+    ];
+
+    render(
+      <InteractiveTableMap
+        tables={sampleTables}
+        selectedTableId=""
+        guestCount={2}
+        onSelectTable={(t) => selectedIds.push(t.id)}
+      />
+    );
+
+    expect(screen.getByText('T01')).toBeTruthy();
+    expect(screen.getByText('T02')).toBeTruthy();
+    expect(screen.getByText('T03')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('T02'));
+    fireEvent.click(screen.getByText('T03'));
+    expect(selectedIds.length).toBe(0);
+
+    fireEvent.click(screen.getByText('T01'));
+    expect(selectedIds).toEqual(['t-1']);
+  });
+
+  it('renders ConfirmDialog and triggers confirm/cancel callbacks cleanly', () => {
+    let confirmed = false;
+    let cancelled = false;
+    render(
+      <ConfirmDialog
+        open
+        title="Delete Item?"
+        message="Are you sure?"
+        confirmLabel="Yes Delete"
+        onConfirm={() => {
+          confirmed = true;
+        }}
+        onCancel={() => {
+          cancelled = true;
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Yes Delete'));
+    expect(confirmed).toBe(true);
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(cancelled).toBe(true);
   });
 });

@@ -11,12 +11,16 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 export default function RestaurantSettingsPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   const [activeTab, setActiveTab] = useState('GENERAL');
+  const [deleteUserTarget, setDeleteUserTarget] = useState(null);
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -27,14 +31,19 @@ export default function RestaurantSettingsPage() {
     email: '',
     currency: 'USD',
     currencySymbol: '$',
-    taxPercentage: 8.5,
-    serviceChargePercentage: 5.0,
+    taxPercentage: 0,
+    serviceChargePercentage: 0,
     openingHours: '',
     language: 'en',
     menuVisible: true,
     orderingEnabled: true,
     allowTakeaway: true,
     allowDineIn: true,
+    allowDelivery: true,
+    defaultReservationDuration: 90,
+    reservationBufferMinutes: 15,
+    specialOfferTitle: '',
+    specialOfferDescription: '',
     paymentProvider: 'SANDBOX',
     receiptFooter: '',
   });
@@ -75,6 +84,11 @@ export default function RestaurantSettingsPage() {
         orderingEnabled: d.settings?.orderingEnabled ?? true,
         allowTakeaway: d.settings?.allowTakeaway ?? true,
         allowDineIn: d.settings?.allowDineIn ?? true,
+        allowDelivery: d.settings?.allowDelivery ?? true,
+        defaultReservationDuration: d.settings?.defaultReservationDuration ?? 90,
+        reservationBufferMinutes: d.settings?.reservationBufferMinutes ?? 15,
+        specialOfferTitle: d.settings?.specialOfferTitle || '',
+        specialOfferDescription: d.settings?.specialOfferDescription || '',
         paymentProvider: d.settings?.paymentProvider || 'SANDBOX',
         receiptFooter: d.settings?.receiptFooter || '',
       });
@@ -109,9 +123,10 @@ export default function RestaurantSettingsPage() {
     try {
       await api.put('/settings', form);
       setSavedBanner('Restaurant configuration saved successfully.');
+      toast.success('Restaurant settings saved');
       setTimeout(() => setSavedBanner(''), 4000);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save settings');
+      toast.error(err.response?.data?.message || 'Failed to save settings');
     } finally {
       setSaving(false);
     }
@@ -122,19 +137,22 @@ export default function RestaurantSettingsPage() {
     try {
       await api.post('/auth/users', newUser);
       setNewUser({ fullName: '', email: '', password: '', phone: '', roleName: 'ADMIN' });
+      toast.success('Staff account created');
       fetchSuperAdminData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Could not create user');
+      toast.error(err.response?.data?.message || 'Could not create user');
     }
   };
 
-  const handleDeleteUser = async (u) => {
-    if (!window.confirm(`Remove user ${u.email}?`)) return;
+  const handleDeleteUser = async () => {
+    if (!deleteUserTarget) return;
     try {
-      await api.delete(`/auth/users/${u.id}`);
+      await api.delete(`/auth/users/${deleteUserTarget.id}`);
+      toast.success(`Removed ${deleteUserTarget.email}`);
+      setDeleteUserTarget(null);
       fetchSuperAdminData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Could not delete user');
+      toast.error(err.response?.data?.message || 'Could not delete user');
     }
   };
 
@@ -347,6 +365,70 @@ export default function RestaurantSettingsPage() {
               />
               Online Customer Ordering Enabled
             </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.allowDelivery}
+                onChange={(e) => setForm({ ...form, allowDelivery: e.target.checked })}
+              />
+              Delivery Orders Enabled
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Default Reservation Duration (Minutes)
+              </label>
+              <input
+                type="number"
+                min={30}
+                max={360}
+                value={form.defaultReservationDuration}
+                onChange={(e) =>
+                  setForm({ ...form, defaultReservationDuration: Number(e.target.value) })
+                }
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Table Turnover Buffer Time (Minutes)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={120}
+                value={form.reservationBufferMinutes}
+                onChange={(e) =>
+                  setForm({ ...form, reservationBufferMinutes: Number(e.target.value) })
+                }
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Homepage Special Offer Title
+              </label>
+              <input
+                type="text"
+                value={form.specialOfferTitle}
+                onChange={(e) => setForm({ ...form, specialOfferTitle: e.target.value })}
+                placeholder="Khmer Heritage Lunch & Dinner Set"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Homepage Special Offer Description
+              </label>
+              <input
+                type="text"
+                value={form.specialOfferDescription}
+                onChange={(e) => setForm({ ...form, specialOfferDescription: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+              />
+            </div>
           </div>
 
           <div className="flex justify-end border-t border-slate-100 pt-4">
@@ -436,7 +518,8 @@ export default function RestaurantSettingsPage() {
                     </span>
                     {u.id !== user.id && (
                       <button
-                        onClick={() => handleDeleteUser(u)}
+                        type="button"
+                        onClick={() => setDeleteUserTarget(u)}
                         className="text-rose-600 hover:text-rose-700"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -481,6 +564,14 @@ export default function RestaurantSettingsPage() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteUserTarget)}
+        title={`Remove ${deleteUserTarget?.email}?`}
+        message="This staff account will be permanently deleted."
+        confirmLabel="Delete Account"
+        onConfirm={handleDeleteUser}
+        onCancel={() => setDeleteUserTarget(null)}
+      />
     </div>
   );
 }

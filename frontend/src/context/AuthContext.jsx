@@ -45,6 +45,15 @@ export function AuthProvider({ children }) {
     return loggedInUser;
   };
 
+  const registerCustomer = async ({ fullName, email, phone, password }) => {
+    const res = await api.post('/auth/register', { fullName, email, phone, password });
+    const { token, user: registeredUser } = res.data.data;
+    localStorage.setItem('rms_auth_token', token);
+    localStorage.setItem('rms_auth_user', JSON.stringify(registeredUser));
+    setUser(registeredUser);
+    return registeredUser;
+  };
+
   const logout = async () => {
     try {
       await api.post('/auth/logout');
@@ -63,7 +72,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, hasRole }}>
+    <AuthContext.Provider value={{ user, loading, login, registerCustomer, logout, hasRole }}>
       {children}
     </AuthContext.Provider>
   );

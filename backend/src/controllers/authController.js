@@ -520,12 +520,53 @@ async function listAuditLogs(req, res, next) {
   }
 }
 
+async function listCustomers(_req, res, next) {
+  try {
+    const customers = await prisma.user.findMany({
+      where: { role: { name: 'CUSTOMER' } },
+      include: {
+        role: true,
+        customerOrders: {
+          select: { id: true, totalAmount: true, status: true, createdAt: true },
+        },
+        reservations: {
+          select: { id: true, status: true, reservationTime: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return res.json({
+      success: true,
+      data: customers.map((c) => {
+        const validOrders = c.customerOrders.filter((o) => o.status !== 'CANCELLED');
+        const totalSpent = validOrders.reduce((s, o) => s + Number(o.totalAmount), 0);
+        return {
+          id: c.id,
+          email: c.email,
+          fullName: c.fullName,
+          phone: c.phone,
+          isActive: c.isActive,
+          lastLoginAt: c.lastLoginAt,
+          createdAt: c.createdAt,
+          ordersCount: c.customerOrders.length,
+          reservationsCount: c.reservations.length,
+          totalSpent: Number(totalSpent.toFixed(2)),
+        };
+      }),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   login,
   register,
   logout,
   getMe,
   listUsers,
+  listCustomers,
   createStaffUser,
   updateStaffUser,
   resetStaffPassword,

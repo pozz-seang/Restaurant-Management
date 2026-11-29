@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import api, { API_BASE_URL } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 export default function QrCodeManagementPage() {
   const toast = useToast();
@@ -23,6 +24,7 @@ export default function QrCodeManagementPage() {
   const [tableId, setTableId] = useState('');
   const [label, setLabel] = useState('');
   const [printTarget, setPrintTarget] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
 
   const fetchAll = async () => {
     setLoading(true);
@@ -74,21 +76,16 @@ export default function QrCodeManagementPage() {
     window.open(`${API_BASE_URL}/qr-codes/${qr.id}/pdf`, '_blank');
   };
 
-  const handleRegenerate = async (qr) => {
-    if (
-      !window.confirm(
-        `Regenerate secure table token for "${qr.label}"? Previous printed QR codes for this table will stop working.`
-      )
-    )
-      return;
+  const executeRegenerate = async (qr) => {
     try {
       await api.put(`/qr-codes/${qr.id}`, {
         regenerate: true,
         frontendBaseUrl: window.location.origin,
       });
       toast.success('QR code & secure table token regenerated');
+      setConfirmState(null);
       fetchAll();
-    } catch (err) {
+    } catch {
       toast.error('Failed to regenerate QR code');
     }
   };
@@ -103,11 +100,11 @@ export default function QrCodeManagementPage() {
     }
   };
 
-  const handleDelete = async (qr) => {
-    if (!window.confirm(`Delete QR code "${qr.label}"?`)) return;
+  const executeDelete = async (qr) => {
     try {
       await api.delete(`/qr-codes/${qr.id}`);
       toast.success('QR code deleted');
+      setConfirmState(null);
       fetchAll();
     } catch {
       toast.error('Failed to delete QR code');
@@ -136,9 +133,9 @@ export default function QrCodeManagementPage() {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-violet-700"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#164B3B] px-4 py-2.5 text-xs font-extrabold text-[#F8F5EE] shadow-sm hover:bg-[#0F352A]"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 text-[#C9A45C]" />
           <span>Generate QR Code</span>
         </button>
       </div>
@@ -239,7 +236,15 @@ export default function QrCodeManagementPage() {
 
                     <button
                       type="button"
-                      onClick={() => handleRegenerate(qr)}
+                      onClick={() =>
+                        setConfirmState({
+                          type: 'REGENERATE',
+                          qr,
+                          title: `Regenerate QR for "${qr.label}"?`,
+                          message:
+                            'Previous printed QR codes for this table will stop working immediately.',
+                        })
+                      }
                       title="Regenerate Secure Token"
                       className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
                     >
@@ -257,7 +262,14 @@ export default function QrCodeManagementPage() {
 
                     <button
                       type="button"
-                      onClick={() => handleDelete(qr)}
+                      onClick={() =>
+                        setConfirmState({
+                          type: 'DELETE',
+                          qr,
+                          title: `Delete QR "${qr.label}"?`,
+                          message: 'This QR code will no longer verify table scans.',
+                        })
+                      }
                       title="Delete QR"
                       className="rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
                     >
@@ -381,6 +393,19 @@ export default function QrCodeManagementPage() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmLabel={confirmState?.type === 'REGENERATE' ? 'Regenerate' : 'Delete'}
+        variant={confirmState?.type === 'REGENERATE' ? 'primary' : 'danger'}
+        onConfirm={() =>
+          confirmState?.type === 'REGENERATE'
+            ? executeRegenerate(confirmState.qr)
+            : executeDelete(confirmState.qr)
+        }
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

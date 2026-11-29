@@ -13,7 +13,16 @@ import { getSocket } from '../../services/socket';
 import { useToast } from '../../context/ToastContext';
 import ReceiptModal from '../../components/ReceiptModal';
 
-const ALL_STATUSES = ['ALL', 'NEW', 'ACCEPTED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
+const ALL_STATUSES = [
+  'ALL',
+  'NEW',
+  'ACCEPTED',
+  'PREPARING',
+  'READY',
+  'SERVED',
+  'COMPLETED',
+  'CANCELLED',
+];
 
 export default function OrderManagementPage() {
   const toast = useToast();
@@ -112,14 +121,14 @@ export default function OrderManagementPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchOrders}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-violet-700"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh</span>
-        </button>
+          <button
+            type="button"
+            onClick={fetchOrders}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#164B3B] px-4 py-2.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#C9A45C]" />
+            <span>Refresh</span>
+          </button>
       </div>
 
       {/* Filters Card */}
@@ -176,8 +185,8 @@ export default function OrderManagementPage() {
               onClick={() => setStatusFilter(st)}
               className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                 statusFilter === st
-                  ? 'bg-violet-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-[#164B3B] text-[#F8F5EE]'
+                  : 'bg-[#F8F5EE] text-slate-700 hover:bg-[#C9A45C]/20'
               }`}
             >
               {st}
