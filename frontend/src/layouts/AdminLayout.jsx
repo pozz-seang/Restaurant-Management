@@ -304,7 +304,7 @@ export default function AdminLayout() {
 
       {/* Deep Forest Green Khmer Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#164B3B] text-[#F8F5EE] border-r border-[#C9A45C]/25 transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 lg:z-30 flex w-64 flex-col bg-[#164B3B] text-[#F8F5EE] border-r border-[#C9A45C]/25 transition-transform duration-200 lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -414,7 +414,7 @@ export default function AdminLayout() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className="flex flex-1 flex-col min-w-0 lg:pl-64">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#C9A45C]/30 bg-white dark:bg-[#18211D] px-4 sm:px-6 shadow-[0_1px_8px_rgba(22,75,59,0.04)]">
           <div className="flex items-center gap-3 min-w-0">
             <button

@@ -37,8 +37,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [email, setEmail] = useState('admin@srekhmer.com');
-  const [password, setPassword] = useState('Password123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -127,7 +127,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#164B3B]">
                   Email Address
@@ -137,6 +137,8 @@ export default function LoginPage() {
                   <input
                     type="email"
                     required
+                    autoComplete="off"
+                    placeholder="Enter your email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full rounded-xl border-2 border-slate-200 bg-[#FAF9F5] py-2.5 pl-10 pr-4 text-sm font-bold text-[#202824] focus:border-[#C9A45C] focus:bg-white focus:outline-none"
@@ -153,6 +155,8 @@ export default function LoginPage() {
                   <input
                     type="password"
                     required
+                    autoComplete="new-password"
+                    placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full rounded-xl border-2 border-slate-200 bg-[#FAF9F5] py-2.5 pl-10 pr-4 text-sm font-bold text-[#202824] focus:border-[#C9A45C] focus:bg-white focus:outline-none"
