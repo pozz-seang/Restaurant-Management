@@ -125,6 +125,11 @@
   }
 }
 
+/* Prevent parent space-y-* / space-x-* utilities from offsetting fixed full-viewport backdrops */
+.fixed.inset-0 {
+  margin: 0 !important;
+}
+
 .animate-backdrop-in {
   animation: backdropFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: opacity;
