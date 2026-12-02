@@ -40,13 +40,19 @@ function generateReservationNumber() {
   return `RES-${datePart}-${randPart}${numPart}`;
 }
 
+const APP_TIMEZONE = process.env.APP_TIMEZONE || process.env.TZ || 'Asia/Phnom_Penh';
+
 function parseReservationStart(input) {
   if (input.reservationTime) {
     const dt = new Date(input.reservationTime);
     return Number.isNaN(dt.getTime()) ? null : dt;
   }
   if (input.date && input.time) {
-    const dt = new Date(`${input.date}T${input.time}:00`);
+    const localIso = `${input.date}T${input.time}:00`;
+    // If the process is running in UTC (no TZ set), anchor Phnom Penh bookings to +07:00
+    const isoWithOffset =
+      !process.env.TZ && APP_TIMEZONE === 'Asia/Phnom_Penh' ? `${localIso}+07:00` : localIso;
+    const dt = new Date(isoWithOffset);
     return Number.isNaN(dt.getTime()) ? null : dt;
   }
   return null;
@@ -717,10 +723,14 @@ async function createReservation(req, res, next) {
     });
 
     // Step 2: ONLY AFTER the reservation transaction commits, create notifications for Admin & Cashier
-    const dateTimeFormatted = `${reservation.reservationTime.toLocaleDateString()} ${reservation.reservationTime.toLocaleTimeString([], {
+    const dateTimeFormatted = reservation.reservationTime.toLocaleString('en-US', {
+      timeZone: APP_TIMEZONE,
+      month: 'numeric',
+      day: 'numeric',
+      year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-    })}`;
+    });
 
     const notifMetadata = JSON.stringify({
       reservationId: reservation.id,

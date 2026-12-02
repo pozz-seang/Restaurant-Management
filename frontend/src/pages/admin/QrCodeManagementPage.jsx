@@ -122,10 +122,10 @@ export default function QrCodeManagementPage() {
     <div className="space-y-6">
       <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">
+          <h1 className="font-serif text-2xl font-bold text-slate-900 dark:text-[#F8F5EE]">
             Table QR Code Generator
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Generate unique, secure table token QR codes, preview, download PNG/PDF, print, or regenerate anytime.
           </p>
         </div>
@@ -141,7 +141,7 @@ export default function QrCodeManagementPage() {
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-500">Loading QR codes...</div>
+        <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">Loading QR codes...</div>
       ) : (
         <div className="no-print grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {qrCodes.map((qr) => {
@@ -151,15 +151,15 @@ export default function QrCodeManagementPage() {
             return (
               <div
                 key={qr.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-5 shadow-2xs space-y-4"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         qr.type === 'RESTAURANT'
-                          ? 'bg-violet-100 text-violet-900'
-                          : 'bg-slate-900 text-white'
+                          ? 'bg-violet-100 text-violet-900 dark:bg-violet-950/60 dark:text-violet-300'
+                          : 'bg-slate-900 text-white dark:bg-[#C9A45C] dark:text-[#164B3B]'
                       }`}
                     >
                       {qr.table ? `Table ${qr.table.tableNumber}` : 'Main Menu QR'}
@@ -168,8 +168,8 @@ export default function QrCodeManagementPage() {
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         qr.isActive
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-rose-100 text-rose-800'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                       }`}
                     >
                       {qr.isActive ? 'Active' : 'Disabled'}
@@ -177,7 +177,7 @@ export default function QrCodeManagementPage() {
                   </div>
 
                   <div className="my-4 flex justify-center">
-                    <div className="rounded-2xl border border-violet-100 bg-white p-3 shadow-xs">
+                    <div className="rounded-2xl border border-violet-100 dark:border-[#27352E] bg-white p-3 shadow-xs">
                       <img
                         src={qr.qrDataUrl}
                         alt={qr.label}
@@ -187,39 +187,39 @@ export default function QrCodeManagementPage() {
                   </div>
 
                   <div className="text-center">
-                    <h3 className="font-serif text-base font-bold text-slate-900">{qr.label}</h3>
+                    <h3 className="font-serif text-base font-bold text-slate-900 dark:text-[#F8F5EE]">{qr.label}</h3>
                     <p
-                      className="mt-1 truncate rounded-lg bg-slate-50 px-2 py-1 font-mono text-[10px] text-slate-500"
+                      className="mt-1 truncate rounded-lg bg-slate-50 dark:bg-[#111714] px-2 py-1 font-mono text-[10px] text-slate-500 dark:text-slate-400"
                       title={qr.targetUrl}
                     >
                       {qr.targetUrl}
                     </p>
-                    <p className="mt-1.5 text-[11px] font-semibold text-violet-700">
+                    <p className="mt-1.5 text-[11px] font-semibold text-violet-700 dark:text-[#DFC180]">
                       {qr.scanCount} scans
                     </p>
                   </div>
                 </div>
 
-                <div className="space-y-2 border-t border-slate-100 pt-3">
+                <div className="space-y-2 border-t border-slate-100 dark:border-[#27352E] pt-3">
                   <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleDownloadPng(qr)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-[#27352E] py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                     >
                       <Download className="h-3.5 w-3.5" /> PNG
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDownloadPdf(qr)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-[#27352E] py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                     >
                       <FileText className="h-3.5 w-3.5" /> PDF
                     </button>
                     <button
                       type="button"
                       onClick={() => handlePrintQr(qr)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-[#27352E] py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                     >
                       <Printer className="h-3.5 w-3.5" /> Print
                     </button>
@@ -228,7 +228,7 @@ export default function QrCodeManagementPage() {
                   <div className="flex items-center justify-between gap-1.5">
                     <Link
                       to={simUrl}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-violet-50 border border-violet-200 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-violet-50 dark:bg-[#164B3B]/40 border border-violet-200 dark:border-[#C9A45C]/30 py-2 text-xs font-bold text-violet-800 dark:text-[#DFC180] hover:bg-violet-100 dark:hover:bg-[#164B3B]/70"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       <span>Test Scan</span>
@@ -246,7 +246,7 @@ export default function QrCodeManagementPage() {
                         })
                       }
                       title="Regenerate Secure Token"
-                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-200 dark:border-[#27352E] p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                     </button>
@@ -255,7 +255,7 @@ export default function QrCodeManagementPage() {
                       type="button"
                       onClick={() => handleToggleActive(qr)}
                       title={qr.isActive ? 'Disable QR' : 'Enable QR'}
-                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-200 dark:border-[#27352E] p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                     >
                       <Power className="h-3.5 w-3.5" />
                     </button>
@@ -271,7 +271,7 @@ export default function QrCodeManagementPage() {
                         })
                       }
                       title="Delete QR"
-                      className="rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
+                      className="rounded-xl border border-rose-200 dark:border-rose-900/60 p-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -334,23 +334,23 @@ export default function QrCodeManagementPage() {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">Generate Table QR Code</h2>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400">
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl animate-sheet-up">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">Generate Table QR Code</h2>
+              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleGenerate} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Assign to Table
                 </label>
                 <select
                   value={tableId}
                   onChange={(e) => setTableId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE]"
                 >
                   <option value="">-- General Restaurant Digital Menu QR --</option>
                   {tables.map((t) => (
@@ -362,7 +362,7 @@ export default function QrCodeManagementPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Label (Optional)
                 </label>
                 <input
@@ -370,7 +370,7 @@ export default function QrCodeManagementPage() {
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder="E.g. Table 03 Courtyard Stand"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE]"
                 />
               </div>
 
@@ -378,7 +378,7 @@ export default function QrCodeManagementPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                 >
                   Cancel
                 </button>

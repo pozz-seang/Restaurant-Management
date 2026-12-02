@@ -27,7 +27,7 @@ export default function CashierDashboardPage() {
   const [activeTab, setActiveTab] = useState('BILLING'); // BILLING | TABLES | RESERVATIONS | HISTORY
 
   const [billingOrder, setBillingOrder] = useState(null);
-  const [discountAmount, setDiscountAmount] = useState('0');
+  const [discountPercent, setDiscountPercent] = useState('');
   const [discountReason, setDiscountReason] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [paymentNotes, setPaymentNotes] = useState('');
@@ -78,10 +78,27 @@ export default function CashierDashboardPage() {
     };
   }, [fetchCashierData]);
 
+  const getBillBase = (order) =>
+    Number(order?.subtotal || 0) +
+    Number(order?.taxAmount || 0) +
+    Number(order?.serviceChargeAmount || 0);
+
   const openBillModal = (order) => {
     setBillingOrder(order);
-    setDiscountAmount(String(order.discountAmount || 0));
-    setDiscountReason(order.discountReason || '');
+    const base = getBillBase(order);
+    const existingDiscount = Number(order.discountAmount || 0);
+    const pct = base > 0 && existingDiscount > 0 ? Math.round((existingDiscount / base) * 100) : 0;
+    setDiscountPercent(pct > 0 ? String(pct) : '');
+    setDiscountReason(existingDiscount > 0 && order.discountReason ? order.discountReason : '');
+    setPaymentMethod('CASH');
+    setPaymentNotes('');
+    setCompleteOnPay(true);
+  };
+
+  const closeBillModal = () => {
+    setBillingOrder(null);
+    setDiscountPercent('');
+    setDiscountReason('');
     setPaymentMethod('CASH');
     setPaymentNotes('');
     setCompleteOnPay(true);
@@ -89,17 +106,47 @@ export default function CashierDashboardPage() {
 
   const handleApplyDiscount = async () => {
     if (!billingOrder) return;
+    const pct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
+    const computedDiscount = Number(((getBillBase(billingOrder) * pct) / 100).toFixed(2));
     setProcessing(true);
     try {
       const res = await api.put(`/orders/${billingOrder.id}/discount`, {
-        discountAmount: Number(discountAmount) || 0,
-        discountReason: discountReason.trim() || 'Cashier discount',
+        discountAmount: computedDiscount,
+        discountReason: discountReason.trim() || (pct > 0 ? `${pct}% discount` : 'Cashier discount'),
       });
       setBillingOrder(res.data.data);
-      toast.success('Discount applied to bill');
+      toast.success(pct > 0 ? `${pct}% discount applied to bill` : 'Discount cleared');
       fetchCashierData();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not apply discount');
+      const serverMsg = err.response?.data?.message;
+      const fallbackDetail = err.response?.status
+        ? `HTTP ${err.response.status}`
+        : err.message || 'Network error';
+      toast.error(serverMsg || `Could not apply discount (${fallbackDetail})`);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleClearDiscount = async () => {
+    setDiscountPercent('');
+    setDiscountReason('');
+    if (!billingOrder || Number(billingOrder.discountAmount || 0) === 0) return;
+    setProcessing(true);
+    try {
+      const res = await api.put(`/orders/${billingOrder.id}/discount`, {
+        discountAmount: 0,
+        discountReason: null,
+      });
+      setBillingOrder(res.data.data);
+      toast.success('Discount cleared');
+      fetchCashierData();
+    } catch (err) {
+      const serverMsg = err.response?.data?.message;
+      const fallbackDetail = err.response?.status
+        ? `HTTP ${err.response.status}`
+        : err.message || 'Network error';
+      toast.error(serverMsg || `Could not clear discount (${fallbackDetail})`);
     } finally {
       setProcessing(false);
     }
@@ -416,7 +463,7 @@ export default function CashierDashboardPage() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#202824]/65 p-4 backdrop-blur-xs animate-backdrop-in"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setBillingOrder(null);
+            if (e.target === e.currentTarget) closeBillModal();
           }}
         >
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl border-t-4 border-[#C9A45C] space-y-5 animate-modal-in max-h-[90vh] overflow-y-auto">
@@ -430,43 +477,106 @@ export default function CashierDashboardPage() {
                   · {billingOrder.customerName}
                 </p>
               </div>
-              <button type="button" onClick={() => setBillingOrder(null)} className="text-slate-400">
+              <button type="button" onClick={closeBillModal} className="text-slate-400">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Discount Box */}
             <div className="rounded-2xl bg-[#F8F5EE] dark:bg-[#111714] p-4 space-y-3">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180]">
-                <Percent className="h-3.5 w-3.5 text-[#C9A45C]" />
-                <span>Authorized Discount (USD)</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180]">
+                  <Percent className="h-3.5 w-3.5 text-[#C9A45C]" />
+                  <span>Authorized Discount (%)</span>
+                </div>
+                {Number(discountPercent) > 0 && (
+                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                    -${((getBillBase(billingOrder) * Math.min(100, Math.max(0, Number(discountPercent) || 0))) / 100).toFixed(2)}
+                  </span>
+                )}
               </div>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {[10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((pct) => {
+                  const active = Number(discountPercent) === pct;
+                  return (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => {
+                        setDiscountPercent(String(pct));
+                        if (!discountReason.trim() || /^\d+%\s+discount$/i.test(discountReason.trim())) {
+                          setDiscountReason(`${pct}% discount`);
+                        }
+                      }}
+                      className={`rounded-lg py-1.5 text-[11px] font-extrabold transition ${
+                        active
+                          ? 'bg-[#164B3B] text-[#F8F5EE] dark:bg-[#C9A45C] dark:text-[#164B3B]'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:border-[#C9A45C] dark:border-[#27352E] dark:bg-[#18211D] dark:text-slate-300'
+                      }`}
+                    >
+                      {pct}%
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <input
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  value={discountAmount}
-                  onChange={(e) => setDiscountAmount(e.target.value)}
-                  placeholder="Amount $"
-                  className="rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#18211D] px-3 py-2 text-xs font-bold"
-                />
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="1"
+                    min={0}
+                    max={100}
+                    value={discountPercent}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '') {
+                        setDiscountPercent('');
+                        return;
+                      }
+                      const num = Number(val);
+                      if (Number.isNaN(num)) return;
+                      setDiscountPercent(String(Math.min(100, Math.max(0, num))));
+                    }}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-slate-200 bg-white dark:border-[#27352E] dark:bg-[#18211D] py-2 pl-3 pr-7 text-xs font-bold text-slate-900 dark:text-[#F8F5EE]"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">
+                    %
+                  </span>
+                </div>
                 <input
                   type="text"
                   value={discountReason}
                   onChange={(e) => setDiscountReason(e.target.value)}
                   placeholder="Reason (e.g. VIP 10%)"
-                  className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#18211D] px-3 py-2 text-xs"
+                  className="sm:col-span-2 rounded-xl border border-slate-200 bg-white dark:border-[#27352E] dark:bg-[#18211D] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                 />
               </div>
-              <button
-                type="button"
-                disabled={processing}
-                onClick={handleApplyDiscount}
-                className="rounded-xl border border-[#164B3B] px-3.5 py-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] hover:bg-[#164B3B] hover:text-white transition"
-              >
-                Update Bill with Discount
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={handleApplyDiscount}
+                  className="rounded-xl bg-[#164B3B] px-4 py-2 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A] dark:bg-[#C9A45C] dark:text-[#164B3B] dark:hover:bg-[#DFC180] disabled:opacity-50 transition"
+                >
+                  {processing ? 'Updating...' : 'Update Bill with Discount'}
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    processing ||
+                    (!discountPercent &&
+                      !discountReason &&
+                      Number(billingOrder.discountAmount || 0) === 0)
+                  }
+                  onClick={handleClearDiscount}
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-[#27352E] dark:bg-[#18211D] dark:text-slate-300 dark:hover:bg-[#1E2A25] disabled:opacity-40 transition"
+                >
+                  Clear Discount
+                </button>
+              </div>
             </div>
 
             {/* Totals Summary */}

@@ -103,10 +103,10 @@ export default function PaymentManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">
+          <h1 className="font-serif text-2xl font-bold text-slate-900 dark:text-[#F8F5EE]">
             Payment & Cashier Management
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Process cash, counter, manual, and sandbox online payments, verify transaction references, and issue refunds.
           </p>
         </div>
@@ -116,7 +116,7 @@ export default function PaymentManagementPage() {
             setSelectedOrderId(unpaidOrders[0]?.id || '');
             setRecordModalOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-amber-600"
+          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 dark:bg-[#164B3B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-amber-600 dark:hover:bg-[#0F352A]"
         >
           <Plus className="h-4 w-4" />
           <span>Process Order Payment</span>
@@ -124,15 +124,15 @@ export default function PaymentManagementPage() {
       </div>
 
       {/* Filter Pills */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {['ALL', 'PAID', 'PENDING', 'REFUNDED', 'FAILED'].map((st) => (
           <button
             key={st}
             onClick={() => setStatusFilter(st)}
             className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
               statusFilter === st
-                ? 'bg-slate-900 text-white'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                ? 'bg-slate-900 text-white dark:bg-[#C9A45C] dark:text-[#164B3B]'
+                : 'bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]'
             }`}
           >
             {st}
@@ -141,10 +141,10 @@ export default function PaymentManagementPage() {
       </div>
 
       {/* Payments Ledger Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="bg-slate-50 dark:bg-[#111714] border-b border-slate-200 dark:border-[#27352E] text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="py-3.5 px-4">Transaction Ref</th>
                 <th className="py-3.5 px-4">Order #</th>
@@ -156,7 +156,7 @@ export default function PaymentManagementPage() {
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#27352E]">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-400">
@@ -171,30 +171,30 @@ export default function PaymentManagementPage() {
                 </tr>
               ) : (
                 payments.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50">
-                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-900">
+                  <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-[#1E2A25]">
+                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-900 dark:text-[#F8F5EE]">
                       {p.transactionRef}
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-slate-800">
+                    <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200">
                       {p.order?.orderNumber || '-'}
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className="font-semibold text-slate-900">{p.paymentMethod}</span>
-                      <span className="block text-[10px] text-slate-500">
+                      <span className="font-semibold text-slate-900 dark:text-[#F8F5EE]">{p.paymentMethod}</span>
+                      <span className="block text-[10px] text-slate-500 dark:text-slate-400">
                         Provider: {p.provider}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-slate-900">
+                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-[#F8F5EE]">
                       ${Number(p.amount).toFixed(2)}
                     </td>
                     <td className="py-3.5 px-4">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           p.status === 'PAID'
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                             : p.status === 'PENDING'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-rose-100 text-rose-800'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                         }`}
                       >
                         {p.status}
@@ -202,14 +202,14 @@ export default function PaymentManagementPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       {p.refundStatus !== 'NONE' ? (
-                        <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                        <span className="rounded-full bg-rose-50 dark:bg-rose-950/50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
                           {p.refundStatus} (${Number(p.refundAmount).toFixed(2)})
                         </span>
                       ) : (
                         <span className="text-slate-400">NONE</span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-500">
+                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
                       {new Date(p.paidAt || p.createdAt).toLocaleString()}
                     </td>
                     <td className="py-3.5 px-4 text-right">
@@ -229,7 +229,7 @@ export default function PaymentManagementPage() {
                               setRefundAmount(String(p.amount));
                               setRefundReason('');
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900/60 px-2.5 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                           >
                             <RotateCcw className="h-3.5 w-3.5" /> Refund
                           </button>
@@ -252,26 +252,26 @@ export default function PaymentManagementPage() {
             if (e.target === e.currentTarget) setRecordModalOpen(false);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl animate-modal-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl animate-modal-in">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">
                 Process Order Payment
               </h2>
-              <button onClick={() => setRecordModalOpen(false)} className="text-slate-400">
+              <button onClick={() => setRecordModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleRecordCashierPayment} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Select Unpaid Order *
                 </label>
                 <select
                   required
                   value={selectedOrderId}
                   onChange={(e) => setSelectedOrderId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                 >
                   <option value="">-- Select Order --</option>
                   {unpaidOrders.map((o) => (
@@ -284,11 +284,11 @@ export default function PaymentManagementPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Payment Method</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Payment Method</label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                 >
                   <option value="CASH">Cash Payment (Confirm Immediately)</option>
                   <option value="KHQR">Bakong KHQR (Confirm Immediately)</option>
@@ -300,13 +300,13 @@ export default function PaymentManagementPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Notes</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Notes</label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Receipt or terminal reference..."
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                 />
               </div>
 
@@ -314,13 +314,13 @@ export default function PaymentManagementPage() {
                 <button
                   type="button"
                   onClick={() => setRecordModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-amber-600"
+                  className="rounded-xl bg-slate-900 dark:bg-[#164B3B] px-5 py-2 text-xs font-semibold text-white hover:bg-amber-600 dark:hover:bg-[#0F352A]"
                 >
                   Process Payment
                 </button>
@@ -338,13 +338,13 @@ export default function PaymentManagementPage() {
             if (e.target === e.currentTarget) setRefundTarget(null);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl animate-modal-in">
-            <h3 className="font-serif text-lg font-bold text-slate-900">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl animate-modal-in">
+            <h3 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">
               Refund Payment {refundTarget.transactionRef}
             </h3>
             <form onSubmit={handleRefundSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Refund Amount (Max ${Number(refundTarget.amount).toFixed(2)})
                 </label>
                 <input
@@ -353,19 +353,19 @@ export default function PaymentManagementPage() {
                   required
                   value={refundAmount}
                   onChange={(e) => setRefundAmount(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Refund Reason *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Refund Reason *</label>
                 <textarea
                   required
                   rows={2}
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
                   placeholder="Reason for refund..."
-                  className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] p-3 text-xs text-slate-900 dark:text-[#F8F5EE]"
                 />
               </div>
 
@@ -373,7 +373,7 @@ export default function PaymentManagementPage() {
                 <button
                   type="button"
                   onClick={() => setRefundTarget(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                 >
                   Cancel
                 </button>

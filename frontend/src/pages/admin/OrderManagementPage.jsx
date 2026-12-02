@@ -114,10 +114,10 @@ export default function OrderManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">Order Management</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-serif text-2xl font-bold text-slate-900 dark:text-[#F8F5EE]">Order Management</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Filter by date, table, or status — showing {orders.length} order(s) totaling{' '}
-            <strong className="text-violet-700">${totalSalesDisplayed.toFixed(2)}</strong>.
+            <strong className="text-violet-700 dark:text-[#DFC180]">${totalSalesDisplayed.toFixed(2)}</strong>.
           </p>
         </div>
 
@@ -132,7 +132,7 @@ export default function OrderManagementPage() {
       </div>
 
       {/* Filters Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+      <div className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-4 shadow-2xs space-y-3">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -142,14 +142,14 @@ export default function OrderManagementPage() {
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && fetchOrders()}
               placeholder="Search Order #, Customer, Phone..."
-              className="w-full rounded-xl border border-slate-200 py-2 pl-10 pr-4 text-xs focus:border-violet-600 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] py-2 pl-10 pr-4 text-xs text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 dark:focus:border-[#C9A45C] focus:outline-none"
             />
           </div>
 
           <select
             value={tableFilter}
             onChange={(e) => setTableFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-violet-600 focus:outline-none"
+            className="rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:border-violet-600 dark:focus:border-[#C9A45C] focus:outline-none"
           >
             <option value="ALL">All Tables & Takeaway</option>
             {tables.map((t) => (
@@ -159,20 +159,20 @@ export default function OrderManagementPage() {
             ))}
           </select>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs">
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-2.5 py-1.5 text-xs text-slate-900 dark:text-[#F8F5EE]">
             <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="min-w-0 flex-1 text-xs focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-xs focus:outline-none dark:[color-scheme:dark]"
             />
             <span className="text-slate-400">-</span>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="min-w-0 flex-1 text-xs focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-xs focus:outline-none dark:[color-scheme:dark]"
             />
           </div>
         </div>
@@ -185,8 +185,8 @@ export default function OrderManagementPage() {
               onClick={() => setStatusFilter(st)}
               className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                 statusFilter === st
-                  ? 'bg-[#164B3B] text-[#F8F5EE]'
-                  : 'bg-[#F8F5EE] text-slate-700 hover:bg-[#C9A45C]/20'
+                  ? 'bg-[#164B3B] text-[#F8F5EE] dark:bg-[#C9A45C] dark:text-[#164B3B]'
+                  : 'bg-[#F8F5EE] dark:bg-[#111714] text-slate-700 dark:text-slate-300 border border-transparent dark:border-[#27352E] hover:bg-[#C9A45C]/20'
               }`}
             >
               {st}
@@ -203,28 +203,28 @@ export default function OrderManagementPage() {
           <p className="py-10 text-center text-xs text-slate-400">No matching orders found.</p>
         ) : (
           orders.map((ord) => (
-            <div key={ord.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
+            <div key={ord.id} className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-4 space-y-3 shadow-2xs">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="font-bold text-sm text-slate-900 block">{ord.orderNumber}</span>
-                  <span className="text-xs text-slate-500">
+                  <span className="font-bold text-sm text-slate-900 dark:text-[#F8F5EE] block">{ord.orderNumber}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {ord.orderType === 'DINE_IN'
                       ? `Table ${ord.table?.tableNumber || '-'}`
                       : 'Takeaway'}{' '}
                     · {ord.customerName || 'Guest'}
                   </span>
                 </div>
-                <span className="text-sm font-extrabold text-violet-700">
+                <span className="text-sm font-extrabold text-violet-700 dark:text-[#DFC180]">
                   ${Number(ord.totalAmount).toFixed(2)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-[#27352E]">
                 <select
                   value={ord.status}
                   disabled={ord.status === 'CANCELLED'}
                   onChange={(e) => handleStatusChange(ord.id, e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                  className="rounded-lg border border-slate-200 dark:border-[#27352E] bg-slate-50 dark:bg-[#111714] px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"
                 >
                   {ALL_STATUSES.filter((s) => s !== 'ALL').map((s) => (
                     <option key={s} value={s}>
@@ -237,14 +237,14 @@ export default function OrderManagementPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedOrder(ord)}
-                    className="rounded-lg border border-slate-200 p-2 text-slate-700"
+                    className="rounded-lg border border-slate-200 dark:border-[#27352E] p-2 text-slate-700 dark:text-slate-300"
                   >
                     <Eye className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setReceiptOrder(ord)}
-                    className="rounded-lg border border-slate-200 p-2 text-slate-700"
+                    className="rounded-lg border border-slate-200 dark:border-[#27352E] p-2 text-slate-700 dark:text-slate-300"
                   >
                     <Printer className="h-4 w-4" />
                   </button>
@@ -255,7 +255,7 @@ export default function OrderManagementPage() {
                         setCancelTarget(ord);
                         setCancelReason('');
                       }}
-                      className="rounded-lg border border-rose-200 p-2 text-rose-600"
+                      className="rounded-lg border border-rose-200 dark:border-rose-900/60 p-2 text-rose-600 dark:text-rose-400"
                     >
                       <XCircle className="h-4 w-4" />
                     </button>
@@ -268,10 +268,10 @@ export default function OrderManagementPage() {
       </div>
 
       {/* Desktop Orders Table */}
-      <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+      <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="bg-slate-50 dark:bg-[#111714] border-b border-slate-200 dark:border-[#27352E] text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="py-3.5 px-4">Order # / Ref</th>
                 <th className="py-3.5 px-4">Table</th>
@@ -283,7 +283,7 @@ export default function OrderManagementPage() {
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#27352E]">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-400">
@@ -298,30 +298,30 @@ export default function OrderManagementPage() {
                 </tr>
               ) : (
                 orders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-slate-50/80">
+                  <tr key={ord.id} className="hover:bg-slate-50/80 dark:hover:bg-[#1E2A25]">
                     <td className="py-3.5 px-4">
-                      <span className="font-bold text-slate-900 block">{ord.orderNumber}</span>
-                      <span className="font-mono text-[10px] text-slate-500">
+                      <span className="font-bold text-slate-900 dark:text-[#F8F5EE] block">{ord.orderNumber}</span>
+                      <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                         {ord.trackingToken}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-violet-800">
+                    <td className="py-3.5 px-4 font-bold text-violet-800 dark:text-[#DFC180]">
                       {ord.orderType === 'DINE_IN'
                         ? `Table ${ord.table?.tableNumber || '-'}`
                         : 'Takeaway'}
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className="font-medium text-slate-900 block">
+                      <span className="font-medium text-slate-900 dark:text-[#F8F5EE] block">
                         {ord.customerName || 'Guest'}
                       </span>
                       <span className="text-[10px] text-slate-400">
                         {new Date(ord.createdAt).toLocaleString()}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300">
                       {(ord.items || []).reduce((s, i) => s + i.quantity, 0)} items
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-slate-900">
+                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-[#F8F5EE]">
                       ${Number(ord.totalAmount).toFixed(2)}
                     </td>
                     <td className="py-3.5 px-4">
@@ -329,7 +329,7 @@ export default function OrderManagementPage() {
                         value={ord.status}
                         disabled={ord.status === 'CANCELLED'}
                         onChange={(e) => handleStatusChange(ord.id, e.target.value)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800"
+                        className="rounded-lg border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-2.5 py-1 text-xs font-bold text-slate-800 dark:text-slate-200"
                       >
                         {ALL_STATUSES.filter((s) => s !== 'ALL').map((s) => (
                           <option key={s} value={s}>
@@ -342,10 +342,10 @@ export default function OrderManagementPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           ord.paymentStatus === 'PAID'
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                             : ord.paymentStatus === 'PENDING'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                         }`}
                       >
                         {ord.paymentStatus}
@@ -357,7 +357,7 @@ export default function OrderManagementPage() {
                           type="button"
                           onClick={() => setSelectedOrder(ord)}
                           title="View Details"
-                          className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                          className="rounded-lg border border-slate-200 dark:border-[#27352E] p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2A25]"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -365,7 +365,7 @@ export default function OrderManagementPage() {
                           type="button"
                           onClick={() => setReceiptOrder(ord)}
                           title="Print Receipt"
-                          className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                          className="rounded-lg border border-slate-200 dark:border-[#27352E] p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2A25]"
                         >
                           <Printer className="h-3.5 w-3.5" />
                         </button>
@@ -377,7 +377,7 @@ export default function OrderManagementPage() {
                               setCancelReason('');
                             }}
                             title="Cancel Order"
-                            className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                            className="rounded-lg border border-rose-200 dark:border-rose-900/60 p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                           </button>
@@ -400,60 +400,60 @@ export default function OrderManagementPage() {
             if (e.target === e.currentTarget) setSelectedOrder(null);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl space-y-4 animate-sheet-up">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
               <div>
-                <h2 className="font-serif text-lg font-bold text-slate-900">
+                <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">
                   {selectedOrder.orderNumber}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {selectedOrder.table ? `Table ${selectedOrder.table.tableNumber}` : 'Takeaway'} ·
                   Ref: {selectedOrder.trackingToken}
                 </p>
               </div>
-              <button type="button" onClick={() => setSelectedOrder(null)} className="text-slate-400">
+              <button type="button" onClick={() => setSelectedOrder(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {selectedOrder.specialInstructions && (
-              <div className="rounded-xl bg-violet-50 border border-violet-200 p-3 text-xs text-violet-900">
+              <div className="rounded-xl bg-violet-50 dark:bg-[#164B3B]/40 border border-violet-200 dark:border-[#C9A45C]/30 p-3 text-xs text-violet-900 dark:text-[#DFC180]">
                 <strong>Customer Instructions:</strong> {selectedOrder.specialInstructions}
               </div>
             )}
 
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            <div className="divide-y divide-slate-100 dark:divide-[#27352E] rounded-xl border border-slate-200 dark:border-[#27352E]">
               {(selectedOrder.items || []).map((item) => (
                 <div key={item.id} className="flex justify-between p-3 text-xs">
                   <div>
-                    <p className="font-bold text-slate-900">
+                    <p className="font-bold text-slate-900 dark:text-[#F8F5EE]">
                       {item.quantity}x {item.itemName}
                     </p>
-                    {item.variantName && <p className="text-slate-500">Option: {item.variantName}</p>}
+                    {item.variantName && <p className="text-slate-500 dark:text-slate-400">Option: {item.variantName}</p>}
                     {item.extras?.length > 0 && (
-                      <p className="text-slate-500">
+                      <p className="text-slate-500 dark:text-slate-400">
                         Extras: {item.extras.map((e) => e.extraName).join(', ')}
                       </p>
                     )}
                     {item.specialInstructions && (
-                      <p className="italic text-violet-700">Note: {item.specialInstructions}</p>
+                      <p className="italic text-violet-700 dark:text-[#DFC180]">Note: {item.specialInstructions}</p>
                     )}
                   </div>
-                  <span className="font-bold">${Number(item.totalPrice).toFixed(2)}</span>
+                  <span className="font-bold text-slate-900 dark:text-[#F8F5EE]">${Number(item.totalPrice).toFixed(2)}</span>
                 </div>
               ))}
             </div>
 
             {selectedOrder.statusHistory?.length > 0 && (
               <div className="space-y-1.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Order Status Timeline
                 </h4>
-                <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs">
+                <div className="space-y-1 rounded-xl bg-slate-50 dark:bg-[#111714] p-3 text-xs">
                   {selectedOrder.statusHistory.map((h) => (
                     <div key={h.id} className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-slate-800">{h.toStatus}</span>
-                      <span className="text-slate-500">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{h.toStatus}</span>
+                      <span className="text-slate-500 dark:text-slate-400">
                         {new Date(h.createdAt).toLocaleTimeString()}
                       </span>
                     </div>
@@ -463,19 +463,19 @@ export default function OrderManagementPage() {
             )}
 
             {selectedOrder.cancelReason && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+              <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 p-3 text-xs text-rose-700 dark:text-rose-300">
                 <strong>Cancellation Reason:</strong> {selectedOrder.cancelReason}
               </div>
             )}
 
-            <div className="space-y-1 border-t border-slate-100 pt-3 text-xs">
+            <div className="space-y-1 border-t border-slate-100 dark:border-[#27352E] pt-3 text-xs text-slate-700 dark:text-slate-300">
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span>${Number(selectedOrder.subtotal).toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-1">
+              <div className="flex justify-between text-sm font-extrabold text-slate-900 dark:text-[#F8F5EE] pt-1">
                 <span>Total Amount</span>
-                <span className="text-violet-700">${Number(selectedOrder.totalAmount).toFixed(2)}</span>
+                <span className="text-violet-700 dark:text-[#DFC180]">${Number(selectedOrder.totalAmount).toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -490,11 +490,11 @@ export default function OrderManagementPage() {
             if (e.target === e.currentTarget) setCancelTarget(null);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-sheet-up">
-            <h3 className="font-serif text-lg font-bold text-slate-900">
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl animate-sheet-up">
+            <h3 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">
               Cancel {cancelTarget.orderNumber}
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Provide a reason for cancelling this order.
             </p>
             <form onSubmit={handleCancelOrder} className="mt-4 space-y-4">
@@ -504,13 +504,13 @@ export default function OrderManagementPage() {
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="Customer changed order / item unavailable..."
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] p-3 text-sm text-slate-900 dark:text-[#F8F5EE]"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setCancelTarget(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                 >
                   Close
                 </button>

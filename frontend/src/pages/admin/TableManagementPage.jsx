@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
@@ -34,7 +35,9 @@ const BADGE_STYLES = {
 };
 
 export default function TableManagementPage() {
+  const { hasRole } = useAuth();
   const toast = useToast();
+  const canManageTables = hasRole('SUPER_ADMIN', 'ADMIN');
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeZone, setActiveZone] = useState('ALL');
@@ -215,22 +218,25 @@ export default function TableManagementPage() {
             <span>Live Floor Map</span>
           </Link>
 
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#164B3B] px-4 py-2.5 text-xs font-extrabold text-[#F8F5EE] shadow-sm hover:bg-[#0F352A]"
-          >
-            <Plus className="h-4 w-4 text-[#C9A45C]" />
-            <span>Add Table</span>
-          </button>
+          {canManageTables && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#164B3B] px-4 py-2.5 text-xs font-extrabold text-[#F8F5EE] shadow-sm hover:bg-[#0F352A]"
+            >
+              <Plus className="h-4 w-4 text-[#C9A45C]" />
+              <span>Add Table</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Reservation Duration & Buffer Time Config */}
-      <form
-        onSubmit={handleSaveBookingConfig}
-        className="flex flex-col gap-3 rounded-2xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-4 sm:flex-row sm:items-end"
-      >
+      {canManageTables && (
+        <form
+          onSubmit={handleSaveBookingConfig}
+          className="flex flex-col gap-3 rounded-2xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-4 sm:flex-row sm:items-end"
+        >
         <div className="flex items-center gap-2 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] sm:pb-2">
           <Clock className="h-4 w-4 text-[#C9A45C]" />
           <span>Booking Window Settings:</span>
@@ -280,6 +286,7 @@ export default function TableManagementPage() {
           <span>{savingConfig ? 'Saving...' : 'Save Timing'}</span>
         </button>
       </form>
+      )}
 
       {/* Zone Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -394,13 +401,15 @@ export default function TableManagementPage() {
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(tbl)}
-                      className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 text-rose-600 hover:bg-white"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {canManageTables && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(tbl)}
+                        className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 text-rose-600 hover:bg-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

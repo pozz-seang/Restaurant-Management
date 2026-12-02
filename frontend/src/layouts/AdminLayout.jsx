@@ -540,7 +540,7 @@ export default function AdminLayout() {
               )}
             </div>
 
-            {!isKitchenOnly && (
+            {hasRole('SUPER_ADMIN', 'ADMIN') && (
               <Link
                 to="/admin/kitchen"
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[#164B3B] px-3.5 py-2 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"

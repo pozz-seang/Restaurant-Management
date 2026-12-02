@@ -1,7 +1,7 @@
 REMOTE_HOST := vid@100.90.216.73
 REMOTE_DIR  := /home/vid/restaurant-management
 
-.PHONY: deploy logs restart date
+.PHONY: deploy logs restart rollback backend frontend
 
 deploy:
 	tar --exclude-from=.gitignore -czf - . | ssh $(REMOTE_HOST) "mkdir -p $(REMOTE_DIR) && cd $(REMOTE_DIR) && tar -xzf - && docker compose up -d --build --force-recreate --no-deps"
@@ -14,3 +14,9 @@ restart:
 
 rollback:
 	ssh $(REMOTE_HOST) "cd $(REMOTE_DIR) && tar -xzf $(BACKUP_DIR)/previous.tar.gz && docker compose up -d --build --force-recreate"
+
+backend:
+	pnpm dev:backend
+
+frontend:
+	pnpm dev:frontend
