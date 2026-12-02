@@ -1,4 +1,5 @@
-REMOTE_HOST := vid@100.90.216.73
+# REMOTE_HOST := vid@100.90.216.73
+REMOTE_HOST := vid@vid.com
 REMOTE_DIR  := /home/vid/restaurant-management
 
 .PHONY: deploy logs restart rollback backend frontend

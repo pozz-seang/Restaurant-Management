@@ -160,21 +160,21 @@ export default function RestaurantSettingsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">
+          <h1 className="font-serif text-2xl font-bold text-slate-900 dark:text-[#F8F5EE]">
             Restaurant Settings & Access Control
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Configure restaurant profile, tax & service charges, ordering rules, and RBAC staff accounts.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setActiveTab('GENERAL')}
             className={`rounded-xl px-4 py-2 text-xs font-semibold ${
               activeTab === 'GENERAL'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white border border-slate-200 text-slate-700'
+                ? 'bg-slate-900 text-white dark:bg-[#C9A45C] dark:text-[#164B3B]'
+                : 'bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] text-slate-700 dark:text-slate-300'
             }`}
           >
             Restaurant Configuration
@@ -185,8 +185,8 @@ export default function RestaurantSettingsPage() {
                 onClick={() => setActiveTab('USERS')}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold ${
                   activeTab === 'USERS'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-white border border-slate-200 text-slate-700'
+                    ? 'bg-slate-900 text-white dark:bg-[#C9A45C] dark:text-[#164B3B]'
+                    : 'bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] text-slate-700 dark:text-slate-300'
                 }`}
               >
                 <Users className="h-3.5 w-3.5" />
@@ -196,8 +196,8 @@ export default function RestaurantSettingsPage() {
                 onClick={() => setActiveTab('AUDIT')}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold ${
                   activeTab === 'AUDIT'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-white border border-slate-200 text-slate-700'
+                    ? 'bg-slate-900 text-white dark:bg-[#C9A45C] dark:text-[#164B3B]'
+                    : 'bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] text-slate-700 dark:text-slate-300'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -209,8 +209,8 @@ export default function RestaurantSettingsPage() {
       </div>
 
       {savedBanner && (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-bold text-emerald-900">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 p-4 text-xs font-bold text-emerald-900 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           <span>{savedBanner}</span>
         </div>
       )}
@@ -218,112 +218,112 @@ export default function RestaurantSettingsPage() {
       {activeTab === 'GENERAL' && (
         <form
           onSubmit={handleSaveSettings}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-6"
+          className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-6 shadow-2xs space-y-6"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Restaurant Name *</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Restaurant Name *</label>
               <input
                 type="text"
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Opening Hours</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Opening Hours</label>
               <input
                 type="text"
                 value={form.openingHours}
                 onChange={(e) => setForm({ ...form, openingHours: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Phone Number</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Phone Number</label>
               <input
                 type="text"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Contact Email</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Contact Email</label>
               <input
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Street Address</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Street Address</label>
               <input
                 type="text"
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Logo Image URL</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Logo Image URL</label>
               <input
                 type="text"
                 value={form.logoUrl}
                 onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Cover Image URL</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Cover Image URL</label>
               <input
                 type="text"
                 value={form.coverImageUrl}
                 onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#27352E] pt-4 sm:grid-cols-5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Currency</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Currency</label>
               <input
                 type="text"
                 value={form.currency}
                 onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Symbol</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Symbol</label>
               <input
                 type="text"
                 value={form.currencySymbol}
                 onChange={(e) => setForm({ ...form, currencySymbol: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Tax (%)</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Tax (%)</label>
               <input
                 type="number"
                 step="0.01"
                 value={form.taxPercentage}
                 onChange={(e) => setForm({ ...form, taxPercentage: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Service Charge (%)
               </label>
               <input
@@ -331,15 +331,15 @@ export default function RestaurantSettingsPage() {
                 step="0.01"
                 value={form.serviceChargePercentage}
                 onChange={(e) => setForm({ ...form, serviceChargePercentage: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Payment Provider</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Payment Provider</label>
               <select
                 value={form.paymentProvider}
                 onChange={(e) => setForm({ ...form, paymentProvider: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               >
                 <option value="SANDBOX">SANDBOX</option>
                 <option value="STRIPE_TEST">STRIPE_TEST</option>
@@ -348,8 +348,8 @@ export default function RestaurantSettingsPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-6 border-t border-slate-100 pt-4">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+          <div className="flex flex-wrap gap-6 border-t border-slate-100 dark:border-[#27352E] pt-4">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={form.menuVisible}
@@ -357,7 +357,7 @@ export default function RestaurantSettingsPage() {
               />
               Digital Menu Publicly Visible
             </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={form.orderingEnabled}
@@ -365,7 +365,7 @@ export default function RestaurantSettingsPage() {
               />
               Online Customer Ordering Enabled
             </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={form.allowDelivery}
@@ -375,9 +375,9 @@ export default function RestaurantSettingsPage() {
             </label>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 dark:border-[#27352E] pt-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Default Reservation Duration (Minutes)
               </label>
               <input
@@ -388,11 +388,11 @@ export default function RestaurantSettingsPage() {
                 onChange={(e) =>
                   setForm({ ...form, defaultReservationDuration: Number(e.target.value) })
                 }
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Table Turnover Buffer Time (Minutes)
               </label>
               <input
@@ -403,11 +403,11 @@ export default function RestaurantSettingsPage() {
                 onChange={(e) =>
                   setForm({ ...form, reservationBufferMinutes: Number(e.target.value) })
                 }
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Homepage Special Offer Title
               </label>
               <input
@@ -415,27 +415,27 @@ export default function RestaurantSettingsPage() {
                 value={form.specialOfferTitle}
                 onChange={(e) => setForm({ ...form, specialOfferTitle: e.target.value })}
                 placeholder="Khmer Heritage Lunch & Dinner Set"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Homepage Special Offer Description
               </label>
               <input
                 type="text"
                 value={form.specialOfferDescription}
                 onChange={(e) => setForm({ ...form, specialOfferDescription: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
           </div>
 
-          <div className="flex justify-end border-t border-slate-100 pt-4">
+          <div className="flex justify-end border-t border-slate-100 dark:border-[#27352E] pt-4">
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-semibold text-white hover:bg-amber-600"
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 dark:bg-[#164B3B] px-6 py-2.5 text-xs font-semibold text-white hover:bg-amber-600 dark:hover:bg-[#0F352A]"
             >
               <Save className="h-4 w-4" />
               <span>{saving ? 'Saving...' : 'Save Restaurant Settings'}</span>
@@ -448,45 +448,45 @@ export default function RestaurantSettingsPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <form
             onSubmit={handleCreateUser}
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4"
+            className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-6 shadow-2xs space-y-4"
           >
-            <h2 className="font-serif text-lg font-bold text-slate-900">Create Staff Account</h2>
+            <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">Create Staff Account</h2>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Full Name *</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name *</label>
               <input
                 type="text"
                 required
                 value={newUser.fullName}
                 onChange={(e) => setNewUser({ ...newUser, fullName: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Email *</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Email *</label>
               <input
                 type="email"
                 required
                 value={newUser.email}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Password *</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Password *</label>
               <input
                 type="password"
                 required
                 value={newUser.password}
                 onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Assign Role *</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Assign Role *</label>
               <select
                 value={newUser.roleName}
                 onChange={(e) => setNewUser({ ...newUser, roleName: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
               >
                 <option value="SUPER_ADMIN">SUPER_ADMIN</option>
                 <option value="ADMIN">ADMIN</option>
@@ -497,23 +497,23 @@ export default function RestaurantSettingsPage() {
             </div>
             <button
               type="submit"
-              className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-amber-600"
+              className="w-full rounded-xl bg-slate-900 dark:bg-[#164B3B] py-2.5 text-xs font-semibold text-white hover:bg-amber-600 dark:hover:bg-[#0F352A]"
             >
               Create Account
             </button>
           </form>
 
-          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-            <h2 className="font-serif text-lg font-bold text-slate-900">Active Users & Roles</h2>
-            <div className="mt-4 divide-y divide-slate-100">
+          <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-6 shadow-2xs">
+            <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">Active Users & Roles</h2>
+            <div className="mt-4 divide-y divide-slate-100 dark:divide-[#27352E]">
               {staffUsers.map((u) => (
                 <div key={u.id} className="flex items-center justify-between py-3 text-xs">
                   <div>
-                    <p className="font-bold text-slate-900">{u.fullName}</p>
-                    <p className="text-slate-500">{u.email}</p>
+                    <p className="font-bold text-slate-900 dark:text-[#F8F5EE]">{u.fullName}</p>
+                    <p className="text-slate-500 dark:text-slate-400">{u.email}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="rounded-full bg-slate-100 px-3 py-1 font-bold text-slate-800">
+                    <span className="rounded-full bg-slate-100 dark:bg-[#111714] px-3 py-1 font-bold text-slate-800 dark:text-slate-200">
                       {u.role}
                     </span>
                     {u.id !== user.id && (
@@ -534,11 +534,11 @@ export default function RestaurantSettingsPage() {
       )}
 
       {activeTab === 'AUDIT' && isSuperAdmin && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h2 className="font-serif text-lg font-bold text-slate-900">Security Audit Trail</h2>
+        <div className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-6 shadow-2xs">
+          <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">Security Audit Trail</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+              <thead className="border-b border-slate-200 dark:border-[#27352E] text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="pb-2">Time</th>
                   <th className="pb-2">Actor</th>
@@ -547,16 +547,16 @@ export default function RestaurantSettingsPage() {
                   <th className="pb-2">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#27352E]">
                 {auditLogs.map((log) => (
                   <tr key={log.id}>
-                    <td className="py-2.5 text-slate-500">
+                    <td className="py-2.5 text-slate-500 dark:text-slate-400">
                       {new Date(log.createdAt).toLocaleString()}
                     </td>
-                    <td className="py-2.5 font-medium">{log.user?.email || 'System'}</td>
-                    <td className="py-2.5 font-bold text-slate-900">{log.action}</td>
-                    <td className="py-2.5">{log.entityType}</td>
-                    <td className="py-2.5 font-mono text-[11px] text-slate-500">{log.details}</td>
+                    <td className="py-2.5 font-medium text-slate-700 dark:text-slate-300">{log.user?.email || 'System'}</td>
+                    <td className="py-2.5 font-bold text-slate-900 dark:text-[#F8F5EE]">{log.action}</td>
+                    <td className="py-2.5 text-slate-700 dark:text-slate-300">{log.entityType}</td>
+                    <td className="py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">{log.details}</td>
                   </tr>
                 ))}
               </tbody>

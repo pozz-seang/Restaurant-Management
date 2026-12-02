@@ -198,8 +198,8 @@ export default function MenuManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">Menu Management</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-serif text-2xl font-bold text-slate-900 dark:text-[#F8F5EE]">Menu Management</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Create and manage dishes, pricing, availability, size variations, and extras.
           </p>
         </div>
@@ -222,14 +222,14 @@ export default function MenuManagementPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search dishes by name or description..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-xs focus:border-amber-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] py-2 pl-10 pr-4 text-xs text-slate-900 dark:text-[#F8F5EE] focus:border-amber-600 focus:outline-none"
           />
         </div>
 
         <select
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+          className="rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
         >
           <option value="ALL">All Categories ({items.length})</option>
           {categories.map((c) => (
@@ -242,15 +242,15 @@ export default function MenuManagementPage() {
 
       {/* Menu Grid */}
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-500">Loading menu items...</div>
+        <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">Loading menu items...</div>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
+              className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] shadow-2xs"
             >
-              <div className="relative h-44 w-full bg-slate-100">
+              <div className="relative h-44 w-full bg-slate-100 dark:bg-[#111714]">
                 <img
                   src={resolveImageUrl(item.imageUrl)}
                   alt={item.name}
@@ -273,7 +273,7 @@ export default function MenuManagementPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       {item.nameKh && (
-                        <p className="font-khmer-body text-xs font-bold text-[#A6833E]">
+                        <p className="font-khmer-body text-xs font-bold text-[#A6833E] dark:text-[#DFC180]">
                           {item.nameKh}
                         </p>
                       )}
@@ -281,32 +281,32 @@ export default function MenuManagementPage() {
                         {item.name}
                       </h3>
                     </div>
-                    <span className="text-sm font-extrabold text-[#A6833E]">
+                    <span className="text-sm font-extrabold text-[#A6833E] dark:text-[#DFC180]">
                       ${Number(item.price).toFixed(2)}
                     </span>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-slate-500">{item.description}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{item.description}</p>
 
-                  <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-slate-500">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-slate-500 dark:text-slate-300">
+                    <span className="rounded-md bg-slate-100 dark:bg-[#111714] px-2 py-0.5">
                       {item.variants?.length || 0} Variants
                     </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                    <span className="rounded-md bg-slate-100 dark:bg-[#111714] px-2 py-0.5">
                       {item.extras?.length || 0} Extras
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-[#111714] px-2 py-0.5">
                       <Clock className="h-3 w-3" /> {item.prepTimeMinutes}m
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-between border-t border-slate-100 dark:border-[#27352E] pt-3">
                   <button
                     onClick={() => handleToggleAvailability(item)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                       item.isAvailable
-                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                        : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300'
                     }`}
                   >
                     {item.isAvailable ? 'Available' : 'Unavailable'}
@@ -315,13 +315,13 @@ export default function MenuManagementPage() {
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => openEditModal(item)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#27352E] px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                     >
                       <Edit3 className="h-3.5 w-3.5" /> Edit
                     </button>
                     <button
                       onClick={() => setDeleteTarget(item)}
-                      className="rounded-lg border border-rose-200 p-1 text-rose-600 hover:bg-rose-50"
+                      className="rounded-lg border border-rose-200 dark:border-rose-900/60 p-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -341,21 +341,21 @@ export default function MenuManagementPage() {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl animate-modal-in">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h2 className="font-serif text-xl font-bold text-slate-900">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl animate-modal-in">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-xl font-bold text-slate-900 dark:text-[#F8F5EE]">
                 {editingItem ? `Edit Dish: ${editingItem.name}` : 'Create New Menu Item'}
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1E2A25]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+              <div className="mt-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 p-3 text-xs text-rose-700 dark:text-rose-300">
                 {error}
               </div>
             )}
@@ -363,34 +363,34 @@ export default function MenuManagementPage() {
             <form onSubmit={handleSave} className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Dish Name (English) *</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Dish Name (English) *</label>
                   <input
                     type="text"
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Dish Name (Khmer ភាសាខ្មែរ)</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Dish Name (Khmer ភាសាខ្មែរ)</label>
                   <input
                     type="text"
                     value={form.nameKh}
                     onChange={(e) => setForm({ ...form, nameKh: e.target.value })}
                     placeholder="ឧ. អាម៉ុកត្រី"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-khmer-body"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE] font-khmer-body"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Category *</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Category *</label>
                   <select
                     required
                     value={form.categoryId}
                     onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                   >
                     <option value="">Select Category</option>
                     {categories.map((c) => (
@@ -402,7 +402,7 @@ export default function MenuManagementPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Base Price (USD) *
                   </label>
                   <input
@@ -411,36 +411,36 @@ export default function MenuManagementPage() {
                     required
                     value={form.price}
                     onChange={(e) => setForm({ ...form, price: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Prep Time (Minutes)
                   </label>
                   <input
                     type="number"
                     value={form.prepTimeMinutes}
                     onChange={(e) => setForm({ ...form, prepTimeMinutes: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Description</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Description</label>
                 <textarea
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                 />
               </div>
 
               {/* Image URL & Upload */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Food Photography (Upload or Image URL)
                 </label>
                 <div className="mt-1 flex gap-2">
@@ -449,9 +449,9 @@ export default function MenuManagementPage() {
                     value={form.imageUrl}
                     onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
                     placeholder="https://images.unsplash.com/..."
-                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    className="flex-1 rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-2 text-xs text-slate-900 dark:text-[#F8F5EE]"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#27352E] bg-slate-50 dark:bg-[#111714] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2A25]">
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
                     <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
@@ -461,7 +461,7 @@ export default function MenuManagementPage() {
 
               {/* Toggles */}
               <div className="flex flex-wrap gap-6 pt-1">
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                   <input
                     type="checkbox"
                     checked={form.isAvailable}
@@ -471,7 +471,7 @@ export default function MenuManagementPage() {
                   Available for Ordering
                 </label>
 
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                   <input
                     type="checkbox"
                     checked={form.isPopular}
@@ -483,9 +483,9 @@ export default function MenuManagementPage() {
               </div>
 
               {/* Dynamic Variants Builder */}
-              <div className="border-t border-slate-200 pt-4">
+              <div className="border-t border-slate-200 dark:border-[#27352E] pt-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     Food Variations (Sizes / Preparation)
                   </span>
                   <button
@@ -513,7 +513,7 @@ export default function MenuManagementPage() {
                           updated[idx].name = e.target.value;
                           setForm({ ...form, variants: updated });
                         }}
-                        className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                        className="flex-1 rounded-lg border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-1.5 text-xs text-slate-900 dark:text-[#F8F5EE]"
                       />
                       <input
                         type="number"
@@ -525,7 +525,7 @@ export default function MenuManagementPage() {
                           updated[idx].priceAdjustment = e.target.value;
                           setForm({ ...form, variants: updated });
                         }}
-                        className="w-28 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                        className="w-28 rounded-lg border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-1.5 text-xs text-slate-900 dark:text-[#F8F5EE]"
                       />
                       <button
                         type="button"
@@ -545,9 +545,9 @@ export default function MenuManagementPage() {
               </div>
 
               {/* Dynamic Extras Builder */}
-              <div className="border-t border-slate-200 pt-4">
+              <div className="border-t border-slate-200 dark:border-[#27352E] pt-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     Additional Toppings & Extras
                   </span>
                   <button
@@ -575,7 +575,7 @@ export default function MenuManagementPage() {
                           updated[idx].name = e.target.value;
                           setForm({ ...form, extras: updated });
                         }}
-                        className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                        className="flex-1 rounded-lg border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-1.5 text-xs text-slate-900 dark:text-[#F8F5EE]"
                       />
                       <input
                         type="number"
@@ -587,7 +587,7 @@ export default function MenuManagementPage() {
                           updated[idx].price = e.target.value;
                           setForm({ ...form, extras: updated });
                         }}
-                        className="w-28 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                        className="w-28 rounded-lg border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3 py-1.5 text-xs text-slate-900 dark:text-[#F8F5EE]"
                       />
                       <button
                         type="button"
@@ -606,11 +606,11 @@ export default function MenuManagementPage() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+              <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-[#27352E] pt-4">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                 >
                   Cancel
                 </button>

@@ -171,8 +171,8 @@ export default function StaffManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">Staff Management</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-serif text-2xl font-bold text-slate-900 dark:text-[#F8F5EE]">Staff Management</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Create staff accounts, assign Admin or Kitchen roles, activate/deactivate access, and reset passwords.
           </p>
         </div>
@@ -196,7 +196,7 @@ export default function StaffManagementPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search staff by name or email..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-xs focus:border-violet-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] py-2.5 pl-10 pr-4 text-xs text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 focus:outline-none"
           />
         </div>
 
@@ -209,7 +209,7 @@ export default function StaffManagementPage() {
               className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                 roleFilter === r
                   ? 'bg-violet-600 text-white'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                  : 'bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]'
               }`}
             >
               {r.replace('_', ' ')}
@@ -220,11 +220,11 @@ export default function StaffManagementPage() {
 
       {/* Responsive Staff Cards Grid */}
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-500">Loading staff accounts...</div>
+        <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">Loading staff accounts...</div>
       ) : filteredUsers.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
-          <Users className="mx-auto h-10 w-10 text-slate-300" />
-          <p className="mt-2 text-sm font-bold text-slate-700">No staff accounts found</p>
+        <div className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-12 text-center">
+          <Users className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
+          <p className="mt-2 text-sm font-bold text-slate-700 dark:text-slate-300">No staff accounts found</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -233,18 +233,20 @@ export default function StaffManagementPage() {
             return (
               <div
                 key={u.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-5 shadow-2xs space-y-4"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-slate-900">{u.fullName}</h3>
-                      <p className="truncate text-xs text-slate-500">{u.email}</p>
+                      <h3 className="truncate text-sm font-bold text-slate-900 dark:text-[#F8F5EE]">{u.fullName}</h3>
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
                       {u.phone && <p className="text-[11px] text-slate-400 mt-0.5">{u.phone}</p>}
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        u.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
+                        u.isActive
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
                       }`}
                     >
                       {u.isActive ? 'Active' : 'Inactive'}
@@ -264,12 +266,12 @@ export default function StaffManagementPage() {
                 </div>
 
                 {!lockedForCurrentUser && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-[#27352E] pt-3">
                     <button
                       type="button"
                       onClick={() => handleToggleActive(u)}
                       disabled={u.id === currentUser?.id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#27352E] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25] disabled:opacity-40"
                     >
                       <Power className="h-3.5 w-3.5" />
                       <span>{u.isActive ? 'Deactivate' : 'Activate'}</span>
@@ -280,7 +282,7 @@ export default function StaffManagementPage() {
                         type="button"
                         onClick={() => openEdit(u)}
                         title="Edit Staff"
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                        className="rounded-lg border border-slate-200 dark:border-[#27352E] p-1.5 text-slate-700 dark:text-slate-300 hover:bg-violet-50 dark:hover:bg-[#1E2A25] hover:text-violet-700 dark:hover:text-[#DFC180]"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -291,7 +293,7 @@ export default function StaffManagementPage() {
                           setNewPassword('');
                         }}
                         title="Reset Password"
-                        className="rounded-lg border border-slate-200 p-1.5 text-violet-700 hover:bg-violet-50"
+                        className="rounded-lg border border-slate-200 dark:border-[#27352E] p-1.5 text-violet-700 dark:text-[#DFC180] hover:bg-violet-50 dark:hover:bg-[#1E2A25]"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
                       </button>
@@ -300,7 +302,7 @@ export default function StaffManagementPage() {
                           type="button"
                           onClick={() => setDeleteTarget(u)}
                           title="Delete Account"
-                          className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                          className="rounded-lg border border-rose-200 dark:border-rose-900/60 p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -322,53 +324,53 @@ export default function StaffManagementPage() {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl max-h-[80vh] overflow-y-auto animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl max-h-[80vh] overflow-y-auto animate-sheet-up">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">
                 {editingUser ? `Edit ${editingUser.fullName}` : 'Create Staff Account'}
               </h2>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400">
+              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleSave} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Full Name *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name *</label>
                 <input
                   type="text"
                   required
                   value={form.fullName}
                   onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Email Address *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Email Address *</label>
                 <input
                   type="email"
                   required
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Phone Number</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Phone Number</label>
                 <input
                   type="tel"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="+855 12 ..."
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 focus:outline-none"
                 />
               </div>
 
               {!editingUser && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Initial Password (min 6 chars) *
                   </label>
                   <input
@@ -377,17 +379,17 @@ export default function StaffManagementPage() {
                     minLength={6}
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 focus:outline-none"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Role *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Role *</label>
                 <select
                   value={form.roleName}
                   onChange={(e) => setForm({ ...form, roleName: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 focus:outline-none"
                 >
                   <option value="ADMIN">ADMIN (Full Restaurant Management)</option>
                   <option value="KITCHEN">KITCHEN (Kitchen Display Only)</option>
@@ -396,7 +398,7 @@ export default function StaffManagementPage() {
                 </select>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={form.isActive}
@@ -409,7 +411,7 @@ export default function StaffManagementPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                 >
                   Cancel
                 </button>
@@ -434,14 +436,14 @@ export default function StaffManagementPage() {
             if (e.target === e.currentTarget) setResetTarget(null);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">Reset Password</h2>
-              <button type="button" onClick={() => setResetTarget(null)} className="text-slate-400">
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] border border-slate-200 dark:border-[#27352E] p-6 shadow-2xl animate-sheet-up">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">Reset Password</h2>
+              <button type="button" onClick={() => setResetTarget(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
               Set a new password for <strong>{resetTarget.fullName}</strong> ({resetTarget.email}).
             </p>
             <form onSubmit={handleResetPassword} className="mt-4 space-y-4">
@@ -452,13 +454,13 @@ export default function StaffManagementPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new password (min 6 characters)"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#F8F5EE] focus:border-violet-600 focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setResetTarget(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2A25]"
                 >
                   Cancel
                 </button>
