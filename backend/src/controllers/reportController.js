@@ -125,9 +125,11 @@ async function getDashboardStats(req, res, next) {
     const unpaidOrdersCount = allOrders.filter(
       (o) => o.status !== 'CANCELLED' && o.paymentStatus !== 'PAID'
     ).length;
-    const pendingOrders = allOrders.filter((o) =>
-      ['NEW', 'ACCEPTED', 'CONFIRMED'].includes(o.status)
+    const newOrders = allOrders.filter((o) => o.status === 'NEW').length;
+    const acceptedOrders = allOrders.filter((o) =>
+      ['ACCEPTED', 'CONFIRMED'].includes(o.status)
     ).length;
+    const pendingOrders = newOrders + acceptedOrders;
     const preparingOrders = allOrders.filter((o) => o.status === 'PREPARING').length;
     const pendingKitchenOrders = pendingOrders + preparingOrders;
     const readyOrders = allOrders.filter((o) => ['READY', 'SERVED'].includes(o.status)).length;
@@ -187,6 +189,8 @@ async function getDashboardStats(req, res, next) {
       billedToday: Number(billedToday.toFixed(2)),
       ordersToday,
       unpaidOrdersCount,
+      newOrders,
+      acceptedOrders,
       pendingOrders,
       preparingOrders,
       pendingKitchenOrders,

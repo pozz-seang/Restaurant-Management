@@ -135,6 +135,17 @@ export default function CashierDashboardPage() {
     };
   }, [fetchCashierData]);
 
+  useEffect(() => {
+    if (!billingOrder) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !processing) {
+        setBillingOrder(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [billingOrder, processing]);
+
   const openBillModal = (order) => {
     const existingDiscount = Number(order.discountAmount || 0);
     setBillingOrder(order);

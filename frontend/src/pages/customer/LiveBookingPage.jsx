@@ -202,6 +202,9 @@ export default function LiveBookingPage() {
       setSelectedTable(null);
       toast.success(`Reservation ${created.reservationNumber} confirmed!`);
       fetchAvailability();
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } catch (err) {
       const msg =
         err.response?.data?.message ||
@@ -240,7 +243,7 @@ export default function LiveBookingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-8">
+    <div className="mx-auto max-w-6xl px-4 pt-6 pb-24 md:pb-10 sm:px-6 space-y-8">
       <KhmerSectionHeader
         khmerLabel="ការកក់តុផ្ទាល់ · ច្បាស់លាស់ និងរហ័ស"
         title="Live Table Booking"

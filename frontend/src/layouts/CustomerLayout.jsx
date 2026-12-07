@@ -24,6 +24,7 @@ import {
   OPENING_HOURS_KM,
 } from '../config/restaurantConfig';
 import PhoneInput from '../components/PhoneInput';
+import CartDrawer from '../components/CartDrawer';
 import {
   cleanPhoneValue,
   generateBookingSlots,
@@ -31,13 +32,14 @@ import {
 } from '../utils/validation';
 import { formatPhnomPenhDateTime, getPhnomPenhTodayDateStr } from '../utils/datetime';
 
-export default function CustomerLayout({ onOpenCart }) {
+export default function CustomerLayout({ cartOpen, onOpenCart, onCloseCart }) {
   const {
     itemCount,
     subtotal,
     tableNumber,
     tableToken,
     setVerifiedTable,
+    clearVerifiedTable,
     setQrCode,
     bookingSelection,
     updateBookingSelection,
@@ -47,6 +49,31 @@ export default function CustomerLayout({ onOpenCart }) {
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
+
+  const [localCartOpen, setLocalCartOpen] = useState(false);
+  const isCartControlled = typeof cartOpen === 'boolean';
+  const effectiveCartOpen = isCartControlled ? cartOpen : localCartOpen;
+
+  const handleOpenCart = () => {
+    if (onOpenCart) onOpenCart();
+    if (!isCartControlled) setLocalCartOpen(true);
+  };
+
+  const handleCloseCart = () => {
+    if (onCloseCart) onCloseCart();
+    if (!isCartControlled) setLocalCartOpen(false);
+  };
+
+  const handleClearTableBadge = () => {
+    clearVerifiedTable();
+    const params = new URLSearchParams(location.search);
+    if (params.has('table') || params.has('qr')) {
+      params.delete('table');
+      params.delete('qr');
+      const nextSearch = params.toString();
+      navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true });
+    }
+  };
 
   const [restaurant, setRestaurant] = useState(null);
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -232,7 +259,7 @@ export default function CustomerLayout({ onOpenCart }) {
                   {brandName}
                 </span>
               </div>
-              <span className="mt-0.5 hidden sm:block max-w-[165px] lg:max-w-none truncate text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="mt-0.5 hidden xl:block truncate text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {RESTAURANT_BRAND.tagline}
               </span>
             </div>
@@ -240,9 +267,18 @@ export default function CustomerLayout({ onOpenCart }) {
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {tableNumber && tableToken && (
-              <div className="hidden lg:flex items-center gap-1.5 rounded-full bg-[#164B3B] border border-[#C9A45C]/50 px-3 py-1 text-xs font-extrabold text-[#F8F5EE] shadow-xs whitespace-nowrap">
+              <div className="hidden lg:flex items-center gap-1.5 rounded-full bg-[#164B3B] border border-[#C9A45C]/50 pl-3 pr-1.5 py-1 text-xs font-extrabold text-[#F8F5EE] shadow-xs whitespace-nowrap">
                 <QrCode className="h-3.5 w-3.5 text-[#C9A45C] shrink-0" />
                 <span>Table {tableNumber}</span>
+                <button
+                  type="button"
+                  onClick={handleClearTableBadge}
+                  aria-label="Clear active table"
+                  title="Leave table session"
+                  className="ml-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-[#F8F5EE]/80 hover:bg-white/15 hover:text-white transition"
+                >
+                  <X className="h-3 w-3" />
+                </button>
               </div>
             )}
 
@@ -318,22 +354,20 @@ export default function CustomerLayout({ onOpenCart }) {
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            {onOpenCart && (
-              <button
-                type="button"
-                onClick={onOpenCart}
-                aria-label={`Open cart (${itemCount} items)`}
-                className="relative inline-flex min-h-[44px] md:min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#C9A45C] px-3 sm:px-3.5 py-2 text-xs font-extrabold text-[#164B3B] shadow-sm transition active:scale-95 hover:bg-[#DFC180]"
-              >
-                <ShoppingBag className="h-4 w-4 shrink-0" />
-                <span className="hidden lg:inline">Cart</span>
-                {itemCount > 0 && (
-                  <span className="rounded-full bg-[#164B3B] px-1.5 py-0.5 text-[11px] font-extrabold text-[#F8F5EE]">
-                    {itemCount}
-                  </span>
-                )}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleOpenCart}
+              aria-label={`Open cart (${itemCount} items)`}
+              className="relative inline-flex min-h-[44px] md:min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#C9A45C] px-3 sm:px-3.5 py-2 text-xs font-extrabold text-[#164B3B] shadow-sm transition active:scale-95 hover:bg-[#DFC180]"
+            >
+              <ShoppingBag className="h-4 w-4 shrink-0" />
+              <span className="hidden lg:inline">Cart</span>
+              {itemCount > 0 && (
+                <span className="rounded-full bg-[#164B3B] px-1.5 py-0.5 text-[11px] font-extrabold text-[#F8F5EE]">
+                  {itemCount}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -344,11 +378,11 @@ export default function CustomerLayout({ onOpenCart }) {
       </main>
 
       {/* Mobile Floating Sticky Cart Summary Bar */}
-      {itemCount > 0 && onOpenCart && (
+      {itemCount > 0 && (
         <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 px-3.5 pb-2 md:hidden">
           <button
             type="button"
-            onClick={onOpenCart}
+            onClick={handleOpenCart}
             className="flex min-h-[48px] w-full items-center justify-between rounded-2xl bg-[#164B3B] border border-[#C9A45C]/60 px-4 py-3 text-[#F8F5EE] shadow-xl active:scale-[0.99]"
           >
             <div className="flex items-center gap-2.5">
@@ -407,7 +441,7 @@ export default function CustomerLayout({ onOpenCart }) {
 
         <button
           type="button"
-          onClick={onOpenCart}
+          onClick={handleOpenCart}
           className="relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-extrabold text-slate-600 dark:text-slate-300"
         >
           <div className="relative">
@@ -448,7 +482,7 @@ export default function CustomerLayout({ onOpenCart }) {
             if (e.target === e.currentTarget) setBookingOpen(false);
           }}
         >
-          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xl max-h-[88vh] overflow-y-auto border-t-4 border-[#C9A45C] animate-sheet-up">
+          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xl max-h-[88vh] overflow-y-auto no-scrollbar border-t-4 border-[#C9A45C] animate-sheet-up">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
               <div className="flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-[#C9A45C]" />
@@ -682,6 +716,13 @@ export default function CustomerLayout({ onOpenCart }) {
           </div>
         </div>
       )}
+
+      {/* Global Order Cart & Checkout Drawer (accessible from Home, Menu, Reserve, Orders, Account) */}
+      <CartDrawer
+        open={effectiveCartOpen}
+        onClose={handleCloseCart}
+        restaurant={restaurant}
+      />
     </div>
   );
 }

@@ -59,13 +59,18 @@ export default function App() {
   return (
     <Routes>
       {/* Customer Website, Digital Menu, Live Table Booking & Tracking Routes */}
-      <Route element={<CustomerLayout onOpenCart={() => setCartOpen(true)} />}>
+      <Route
+        element={
+          <CustomerLayout
+            cartOpen={cartOpen}
+            onOpenCart={() => setCartOpen(true)}
+            onCloseCart={() => setCartOpen(false)}
+          />
+        }
+      >
         <Route path="/" element={<HomePage />} />
         <Route path="/home" element={<HomePage />} />
-        <Route
-          path="/menu"
-          element={<DigitalMenuPage cartOpen={cartOpen} setCartOpen={setCartOpen} />}
-        />
+        <Route path="/menu" element={<DigitalMenuPage />} />
         <Route path="/reserve" element={<LiveBookingPage />} />
         <Route path="/account" element={<CustomerAccountPage />} />
         <Route path="/track" element={<OrderTrackingPage />} />

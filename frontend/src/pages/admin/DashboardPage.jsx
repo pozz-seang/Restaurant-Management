@@ -128,7 +128,7 @@ export default function DashboardPage() {
           value:
             summary.pendingKitchenOrders ??
             (summary.pendingOrders || 0) + (summary.preparingOrders || 0),
-          sub: `New: ${summary.pendingOrders ?? 0} · Prep: ${summary.preparingOrders ?? 0}`,
+          sub: `New: ${summary.newOrders ?? 0} · Accepted: ${summary.acceptedOrders ?? 0} · Prep: ${summary.preparingOrders ?? 0}`,
           icon: Flame,
           color:
             'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800',
@@ -188,7 +188,7 @@ export default function DashboardPage() {
           value:
             summary.pendingKitchenOrders ??
             (summary.pendingOrders || 0) + (summary.preparingOrders || 0),
-          sub: `New: ${summary.pendingOrders ?? 0} · Prep: ${summary.preparingOrders ?? 0}`,
+          sub: `New: ${summary.newOrders ?? 0} · Accepted: ${summary.acceptedOrders ?? 0} · Prep: ${summary.preparingOrders ?? 0}`,
           icon: Flame,
           color:
             'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800',

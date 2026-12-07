@@ -26,7 +26,7 @@ export const PLACEHOLDER_ASSETS = {
       subtitle:
         'Savor traditional Samlor Machu Kreung, Samlor Korko, and Steamed Fish Amok prepared fresh to order.',
       badge: 'ម្ហូបប្រចាំហាង · House Favorites',
-      imageUrl: 'https://images.unsplash.com/photo-1565557623262-b51c25aeb3a6?auto=format&fit=crop&w=1600&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?auto=format&fit=crop&w=1600&q=80',
     },
     {
       id: 'banner-3',

@@ -11,30 +11,44 @@ function generateGuestToken() {
   return `guest-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-function readInitialTableSession() {
+function purgeLegacyPersistentTableStorage() {
   try {
-    const rawSession = localStorage.getItem('rms_table_session');
+    // Ensure table context is never persisted across browser sessions in localStorage
+    localStorage.removeItem('rms_table_session');
+    localStorage.removeItem('rms_table_token');
+    localStorage.removeItem('rms_table_number');
+    localStorage.removeItem('rms_table_name');
+    localStorage.removeItem('rms_qr_code');
+  } catch {
+    // ignore storage error
+  }
+  try {
+    // Clear any legacy table cookies if present
+    if (typeof document !== 'undefined' && document.cookie) {
+      ['rms_table_session', 'rms_table_token', 'rms_table_number', 'table', 'tableToken'].forEach(
+        (name) => {
+          document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
+        }
+      );
+    }
+  } catch {
+    // ignore cookie error
+  }
+}
+
+function readInitialTableSession() {
+  purgeLegacyPersistentTableStorage();
+  try {
+    const rawSession = sessionStorage.getItem('rms_table_session');
     if (rawSession) {
       const parsed = JSON.parse(rawSession);
       if (parsed?.token && parsed?.verifiedAt) {
         if (Date.now() - Number(parsed.verifiedAt) <= RESTAURANT_CONFIG.DINE_IN_QR_TTL_MS) {
           return parsed;
         }
-        // Expired table session -> clean up
-        localStorage.removeItem('rms_table_session');
-        localStorage.removeItem('rms_table_token');
-        localStorage.removeItem('rms_table_number');
-        localStorage.removeItem('rms_table_name');
-        localStorage.removeItem('rms_qr_code');
+        sessionStorage.removeItem('rms_table_session');
         return null;
       }
-    }
-    const token = localStorage.getItem('rms_table_token') || '';
-    const number = localStorage.getItem('rms_table_number') || '';
-    const name = localStorage.getItem('rms_table_name') || '';
-    const code = localStorage.getItem('rms_qr_code') || '';
-    if (token || number) {
-      return { token, number, name, code, verifiedAt: Date.now() };
     }
   } catch {
     // ignore storage read error
@@ -116,30 +130,10 @@ export function CartProvider({ children }) {
   }, [cartItems]);
 
   useEffect(() => {
-    if (tableNumber) localStorage.setItem('rms_table_number', tableNumber);
-    else localStorage.removeItem('rms_table_number');
-  }, [tableNumber]);
-
-  useEffect(() => {
-    if (tableToken) localStorage.setItem('rms_table_token', tableToken);
-    else localStorage.removeItem('rms_table_token');
-  }, [tableToken]);
-
-  useEffect(() => {
-    if (tableName) localStorage.setItem('rms_table_name', tableName);
-    else localStorage.removeItem('rms_table_name');
-  }, [tableName]);
-
-  useEffect(() => {
-    if (qrCode) localStorage.setItem('rms_qr_code', qrCode);
-    else localStorage.removeItem('rms_qr_code');
-  }, [qrCode]);
-
-  useEffect(() => {
     try {
       if (tableToken || tableNumber) {
         const verifiedAt = tableVerifiedAt || Date.now();
-        localStorage.setItem(
+        sessionStorage.setItem(
           'rms_table_session',
           JSON.stringify({
             token: tableToken,
@@ -150,7 +144,7 @@ export function CartProvider({ children }) {
           })
         );
       } else {
-        localStorage.removeItem('rms_table_session');
+        sessionStorage.removeItem('rms_table_session');
       }
     } catch {
       // ignore
@@ -161,22 +155,28 @@ export function CartProvider({ children }) {
     localStorage.setItem('rms_order_type', orderType);
   }, [orderType]);
 
-  const setVerifiedTable = ({ token, number, name, code }) => {
+  const setVerifiedTable = useCallback(({ token, number, name, code }) => {
     setTableToken(token || '');
     setTableNumber(number || '');
     setTableName(name || '');
     if (code) setQrCode(code);
     setTableVerifiedAt(Date.now());
     setOrderType('DINE_IN');
-  };
+  }, []);
 
-  const clearVerifiedTable = () => {
+  const clearVerifiedTable = useCallback(() => {
     setTableToken('');
     setTableNumber('');
     setTableName('');
     setQrCode('');
     setTableVerifiedAt(null);
-  };
+    try {
+      sessionStorage.removeItem('rms_table_session');
+    } catch {
+      // ignore
+    }
+    purgeLegacyPersistentTableStorage();
+  }, []);
 
   const resetGuestHistory = () => {
     setRecentOrderRefs([]);

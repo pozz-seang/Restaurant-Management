@@ -186,7 +186,11 @@ export default function HomePage() {
                   restaurant?.coverImageUrl || PLACEHOLDER_ASSETS.banners[0].imageUrl
                 )}
                 alt={restaurant?.name || RESTAURANT_BRAND.name}
-                className="h-64 sm:h-80 w-full object-cover opacity-90"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = PLACEHOLDER_ASSETS.foodFallback;
+                }}
+                className="h-64 sm:h-80 w-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0F352A] via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-2xl border border-[#C9A45C]/40 bg-[#164B3B]/90 px-4 py-3 text-xs text-[#F8F5EE] backdrop-blur-md">
@@ -277,6 +281,10 @@ export default function HomePage() {
                   <img
                     src={resolveImageUrl(cat.imageUrl || PLACEHOLDER_ASSETS.foodFallback)}
                     alt={cat.name}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = PLACEHOLDER_ASSETS.foodFallback;
+                    }}
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                   />
                 </div>
@@ -327,6 +335,10 @@ export default function HomePage() {
                   <img
                     src={resolveImageUrl(item.imageUrl || PLACEHOLDER_ASSETS.foodFallback)}
                     alt={item.name}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = PLACEHOLDER_ASSETS.foodFallback;
+                    }}
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                   />
                   <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#C9A45C] px-2.5 py-0.5 text-[10px] font-extrabold text-[#164B3B] shadow-xs">

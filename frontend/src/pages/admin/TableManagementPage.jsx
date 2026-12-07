@@ -370,8 +370,13 @@ export default function TableManagementPage() {
                 </div>
 
                 <div className="mt-4 space-y-2.5 border-t border-black/10 dark:border-white/10 pt-3">
-                  <div className="grid grid-cols-4 gap-1">
-                    {['AVAILABLE', 'OCCUPIED', 'RESERVED', 'UNAVAILABLE'].map((st) => (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { key: 'AVAILABLE', label: 'Available' },
+                      { key: 'OCCUPIED', label: 'Occupied' },
+                      { key: 'RESERVED', label: 'Reserved' },
+                      { key: 'UNAVAILABLE', label: 'Unavailable' },
+                    ].map(({ key: st, label }) => (
                       <button
                         key={st}
                         type="button"
@@ -379,16 +384,16 @@ export default function TableManagementPage() {
                         title={
                           !tbl.isActive
                             ? 'Activate this table before changing availability'
-                            : `Set ${tbl.tableNumber} to ${st}`
+                            : `Set ${tbl.tableNumber} to ${label}`
                         }
                         onClick={() => handleQuickStatus(tbl, st)}
-                        className={`rounded-lg py-1.5 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                        className={`rounded-lg py-1.5 px-2 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                           effectiveStatus === st
                             ? 'bg-[#164B3B] text-white'
                             : 'bg-white/80 dark:bg-black/20 hover:bg-white dark:hover:bg-black/40'
                         }`}
                       >
-                        {st.slice(0, 4)}
+                        {label}
                       </button>
                     ))}
                   </div>

@@ -233,7 +233,7 @@ export default function DeliveryMapPicker({
               handleSearchAddress(e);
             }
           }}
-          placeholder="Search street or landmark (Enter)..."
+          placeholder="Search street / landmark..."
           className="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] px-3 py-1.5 text-xs font-semibold focus:border-[#C9A45C] focus:outline-none"
         />
         <button

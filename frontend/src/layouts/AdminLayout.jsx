@@ -330,7 +330,7 @@ export default function AdminLayout() {
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
-    <div className="flex min-h-screen bg-[#FAF9F5] dark:bg-[#111714] text-[#202824] dark:text-[#F8F5EE] transition-colors">
+    <div className="flex min-h-screen overflow-x-hidden bg-[#FAF9F5] dark:bg-[#111714] text-[#202824] dark:text-[#F8F5EE] transition-colors">
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -341,13 +341,13 @@ export default function AdminLayout() {
 
       {/* Deep Forest Green Khmer Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 lg:z-30 flex w-64 flex-col bg-[#164B3B] text-[#F8F5EE] border-r border-[#C9A45C]/25 transition-transform duration-200 lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 lg:z-30 flex w-64 flex-col bg-[#164B3B] text-[#F8F5EE] border-r border-[#C9A45C]/25 transition-transform duration-200 lg:transition-none lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible lg:visible'
         }`}
       >
         <div className="khmer-gold-trim h-1 w-full" />
 
-        <div className="flex h-20 items-center justify-between border-b border-white/10 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
           <Link
             to={
               isKitchenOnly
@@ -390,7 +390,7 @@ export default function AdminLayout() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4 no-scrollbar">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2.5 no-scrollbar">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -399,7 +399,7 @@ export default function AdminLayout() {
                 to={item.to}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
+                  `flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
                     isActive
                       ? 'bg-[#C9A45C] text-[#164B3B] font-extrabold shadow-md'
                       : 'text-[#F8F5EE]/85 hover:bg-white/10 hover:text-[#DFC180]'
@@ -428,11 +428,11 @@ export default function AdminLayout() {
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-4 space-y-3">
+        <div className="shrink-0 border-t border-white/10 p-3 space-y-2">
           {!isKitchenOnly && (
             <Link
               to="/"
-              className="flex items-center justify-between rounded-xl bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/15"
+              className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/15"
             >
               <span>Customer Website</span>
               <ExternalLink className="h-3.5 w-3.5 text-[#DFC180]" />

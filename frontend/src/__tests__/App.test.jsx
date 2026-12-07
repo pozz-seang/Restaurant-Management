@@ -86,6 +86,7 @@ function CartTester() {
 describe('SRE KHMER Frontend Component & Context Tests', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('calculates cart quantities, variants, extras, subtotal and locks verified table token', () => {
@@ -155,14 +156,22 @@ describe('SRE KHMER Frontend Component & Context Tests', () => {
     expect(screen.getAllByText('$17.00').length).toBeGreaterThan(0);
   });
 
-  it('renders CustomerLayout with SRE KHMER brand, Book Table modal, and ZERO Staff Portal links', () => {
+  it('renders CustomerLayout globally with working Cart drawer on Home, session-only Table badge, and ZERO Staff Portal links', () => {
+    // Legacy persistent localStorage table data must be ignored & cleared on startup
+    localStorage.setItem('rms_table_number', 'T01');
+    localStorage.setItem('rms_table_token', 'TBL-STALE');
+    localStorage.setItem(
+      'rms_table_session',
+      JSON.stringify({ token: 'TBL-STALE', number: 'T01', verifiedAt: Date.now() })
+    );
+
     render(
-      <MemoryRouter initialEntries={['/menu']}>
+      <MemoryRouter initialEntries={['/']}>
         <ThemeProvider>
           <ToastProvider>
             <AuthProvider>
               <CartProvider>
-                <CustomerLayout onOpenCart={() => {}} />
+                <CustomerLayout />
               </CartProvider>
             </AuthProvider>
           </ToastProvider>
@@ -174,8 +183,48 @@ describe('SRE KHMER Frontend Component & Context Tests', () => {
     expect(screen.queryByText(/Staff Portal/i)).toBeNull();
     expect(screen.queryByText(/Management Portal/i)).toBeNull();
 
-    fireEvent.click(screen.getAllByText('Book Table')[0]);
-    expect(screen.getByText('Reserve a Dining Table')).toBeTruthy();
+    // Stale Table T01 badge must NOT appear and legacy localStorage keys must be cleared
+    expect(screen.queryByText('Table T01')).toBeNull();
+    expect(localStorage.getItem('rms_table_session')).toBeNull();
+    expect(localStorage.getItem('rms_table_number')).toBeNull();
+
+    // Clicking Cart on Home ("/") must open the global Cart Drawer
+    fireEvent.click(screen.getByLabelText(/Open cart/i));
+    expect(screen.getByText('Your Order Cart')).toBeTruthy();
+    expect(screen.getByText('Your cart is empty')).toBeTruthy();
+
+    // Close drawer cleanly
+    fireEvent.click(screen.getByLabelText('Close cart'));
+    expect(screen.queryByText('Your Order Cart')).toBeNull();
+  });
+
+  it('stores active Table badge in sessionStorage only and clears it when dismissed', () => {
+    sessionStorage.setItem(
+      'rms_table_session',
+      JSON.stringify({ token: 'TBL-LIVE123', number: 'T01', name: 'Lotus Window', verifiedAt: Date.now() })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/menu?table=TBL-LIVE123']}>
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <CartProvider>
+                <CustomerLayout />
+              </CartProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Table T01')).toBeTruthy();
+    expect(localStorage.getItem('rms_table_session')).toBeNull();
+    expect(sessionStorage.getItem('rms_table_session')).toContain('TBL-LIVE123');
+
+    fireEvent.click(screen.getByLabelText('Clear active table'));
+    expect(screen.queryByText('Table T01')).toBeNull();
+    expect(sessionStorage.getItem('rms_table_session')).toBeNull();
   });
 
   it('renders InteractiveTableMap with available/occupied/reserved/unavailable tables and prevents selecting disabled tables', () => {

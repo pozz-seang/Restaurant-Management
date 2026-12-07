@@ -7,7 +7,7 @@ function computeStockStatus(quantity, threshold) {
   const qty = Number(quantity);
   const min = Number(threshold);
   if (qty <= 0) return 'OUT';
-  if (qty <= min) return 'LOW';
+  if (qty < min) return 'LOW';
   return 'IN_STOCK';
 }
 

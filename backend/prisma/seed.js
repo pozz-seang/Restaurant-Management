@@ -18,7 +18,7 @@ const PLACEHOLDER_ASSETS = {
   drinks: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=800&q=80',
   coffee: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80',
   lokLak: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80',
-  amok: 'https://images.unsplash.com/photo-1565557623262-b51c25aeb3a6?auto=format&fit=crop&w=800&q=80',
+  amok: 'https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?auto=format&fit=crop&w=800&q=80',
   baiSachChrouk: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80',
   kuyTeav: 'https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&w=800&q=80',
 };
@@ -598,10 +598,15 @@ async function seedDatabase(options = { disconnect: true }) {
       });
       createdMenuItems.push(created);
     } else {
-      if (!existingItem.nameKh && item.nameKh) {
+      const repairData = {};
+      if (!existingItem.nameKh && item.nameKh) repairData.nameKh = item.nameKh;
+      if (existingItem.imageUrl && existingItem.imageUrl.includes('1565557623262')) {
+        repairData.imageUrl = item.imageUrl;
+      }
+      if (Object.keys(repairData).length > 0) {
         await prisma.menuItem.update({
           where: { id: existingItem.id },
-          data: { nameKh: item.nameKh },
+          data: repairData,
         });
       }
       const fullItem = await prisma.menuItem.findUnique({
