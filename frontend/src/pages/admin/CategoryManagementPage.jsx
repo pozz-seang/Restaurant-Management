@@ -122,8 +122,8 @@ export default function CategoryManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">Category Management</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-serif text-2xl font-bold text-[#164B3B] dark:text-[#F8F5EE]">Category Management</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Organize menu sections, display order, images, and visibility.
           </p>
         </div>
@@ -232,14 +232,14 @@ export default function CategoryManagementPage() {
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-[#202824]/65 p-4 backdrop-blur-sm animate-backdrop-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl animate-modal-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl border-t-4 border-[#C9A45C] animate-modal-in">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">
                 {editingCat ? 'Edit Category' : 'Create Category'}
               </h2>
               <button onClick={() => setModalOpen(false)} className="text-slate-400">

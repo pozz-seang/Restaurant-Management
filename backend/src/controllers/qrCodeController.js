@@ -121,19 +121,34 @@ async function getQrCodeById(req, res, next) {
 
 async function verifyQrCode(req, res, next) {
   try {
-    const token = String(req.params.code || '').trim();
-    if (!token) {
+    const rawToken = String(req.params.code || '').trim();
+    if (!rawToken) {
       return res.status(400).json({ success: false, message: 'Missing table or QR token.' });
     }
+    const tokenUpper = rawToken.toUpperCase();
 
-    // 1. Check by RestaurantTable.tableToken first (secure /menu?table=TABLE_TOKEN flow)
-    const tableByToken = await prisma.restaurantTable.findUnique({
-      where: { tableToken: token },
+    // 1. Check by RestaurantTable.tableToken (exact or unique >=6-char table code suffix)
+    let tableByToken = await prisma.restaurantTable.findUnique({
+      where: { tableToken: tokenUpper },
       include: {
         qrCodes: { orderBy: { createdAt: 'desc' }, take: 1 },
         restaurant: { include: { settings: true } },
       },
     });
+
+    if (!tableByToken && tokenUpper.length >= 6) {
+      const suffixMatches = await prisma.restaurantTable.findMany({
+        where: { tableToken: { endsWith: tokenUpper } },
+        include: {
+          qrCodes: { orderBy: { createdAt: 'desc' }, take: 1 },
+          restaurant: { include: { settings: true } },
+        },
+        take: 2,
+      });
+      if (suffixMatches.length === 1) {
+        tableByToken = suffixMatches[0];
+      }
+    }
 
     if (tableByToken) {
       if (!tableByToken.isActive) {
@@ -183,9 +198,9 @@ async function verifyQrCode(req, res, next) {
       });
     }
 
-    // 2. Fallback: Check by QrCode.code (restaurant QR or legacy QR code)
-    const qr = await prisma.qrCode.findUnique({
-      where: { code: token },
+    // 2. Fallback: Check by QrCode.code case-insensitively (e.g., QR-T04 / qr-t04)
+    const qr = await prisma.qrCode.findFirst({
+      where: { code: { equals: rawToken, mode: 'insensitive' } },
       include: {
         table: true,
         restaurant: { include: { settings: true } },

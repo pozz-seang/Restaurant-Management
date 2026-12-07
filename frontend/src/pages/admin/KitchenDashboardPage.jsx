@@ -10,6 +10,10 @@ import {
   Volume2,
   VolumeX,
   Utensils,
+  Package,
+  Search,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -23,8 +27,29 @@ export default function KitchenDashboardPage() {
   const [filterStatus, setFilterStatus] = useState('ACTIVE');
   const [liveAlert, setLiveAlert] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [, setTick] = useState(0);
   const soundEnabledRef = useRef(true);
+
+  // [CH-2] Kitchen Workspace Tab + Ingredient Stock State
+  const [workspaceTab, setWorkspaceTab] = useState('QUEUE'); // 'QUEUE' | 'STOCK'
+  const [ingredients, setIngredients] = useState([]);
+  const [stockSummary, setStockSummary] = useState({ total: 0, lowCount: 0, outCount: 0, alertCount: 0 });
+  const [stockLoading, setStockLoading] = useState(false);
+  const [stockSearch, setStockSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState('ALL'); // 'ALL' | 'LOW' | 'OUT'
+  const [adjustingId, setAdjustingId] = useState(null);
+  const [showAddIngredient, setShowAddIngredient] = useState(false);
+  const [newIngForm, setNewIngForm] = useState({
+    name: '',
+    nameKh: '',
+    category: 'Protein',
+    unit: 'kg',
+    quantity: '',
+    lowStockThreshold: '5',
+  });
+  const [restockTarget, setRestockTarget] = useState(null);
+  const [restockValue, setRestockValue] = useState('');
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -48,8 +73,25 @@ export default function KitchenDashboardPage() {
     }
   }, []);
 
+  const fetchIngredients = useCallback(async () => {
+    setStockLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (stockFilter !== 'ALL') params.set('filter', stockFilter);
+      if (stockSearch.trim()) params.set('search', stockSearch.trim());
+      const res = await api.get(`/ingredients?${params.toString()}`);
+      setIngredients(res.data.data || []);
+      if (res.data.summary) setStockSummary(res.data.summary);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setStockLoading(false);
+    }
+  }, [stockFilter, stockSearch]);
+
   useEffect(() => {
     fetchKitchenOrders();
+    fetchIngredients();
     const socket = getSocket();
     socket.emit('join:kitchen');
 
@@ -70,22 +112,78 @@ export default function KitchenDashboardPage() {
       fetchKitchenOrders();
     };
 
+    const onInventoryUpdated = () => {
+      fetchIngredients();
+    };
+
     socket.on('order:new', onNewOrder);
     socket.on('order:updated', onUpdatedOrder);
+    socket.on('inventory:updated', onInventoryUpdated);
 
     return () => {
       socket.off('order:new', onNewOrder);
       socket.off('order:updated', onUpdatedOrder);
+      socket.off('inventory:updated', onInventoryUpdated);
     };
-  }, [fetchKitchenOrders]);
+  }, [fetchKitchenOrders, fetchIngredients]);
 
   const handleStatusUpdate = async (orderId, nextStatus) => {
+    if (updatingOrderId) return;
+    setUpdatingOrderId(orderId);
     try {
       await api.put(`/orders/${orderId}/status`, { status: nextStatus });
-      toast.success(`Order moved to ${nextStatus}`);
-      fetchKitchenOrders();
+      toast.success(
+        nextStatus === 'READY'
+          ? 'Dish marked Ready to Serve!'
+          : `Order moved to ${nextStatus}`
+      );
+      await fetchKitchenOrders();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not update order status');
+      fetchKitchenOrders();
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
+  const handleAdjustStock = async (itemId, payload) => {
+    setAdjustingId(itemId);
+    try {
+      const res = await api.post(`/ingredients/${itemId}/adjust`, payload);
+      toast.success(res.data.message);
+      setRestockTarget(null);
+      await fetchIngredients();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to adjust stock');
+    } finally {
+      setAdjustingId(null);
+    }
+  };
+
+  const handleCreateIngredient = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/ingredients', {
+        name: newIngForm.name,
+        nameKh: newIngForm.nameKh || null,
+        category: newIngForm.category,
+        unit: newIngForm.unit,
+        quantity: Number(newIngForm.quantity || 0),
+        lowStockThreshold: Number(newIngForm.lowStockThreshold || 5),
+      });
+      toast.success('Ingredient added to kitchen inventory.');
+      setNewIngForm({
+        name: '',
+        nameKh: '',
+        category: 'Protein',
+        unit: 'kg',
+        quantity: '',
+        lowStockThreshold: '5',
+      });
+      setShowAddIngredient(false);
+      await fetchIngredients();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not add ingredient');
     }
   };
 
@@ -166,31 +264,94 @@ export default function KitchenDashboardPage() {
           </div>
         </div>
 
-        {/* Workflow Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-white/15 pt-3">
-          {[
-            { key: 'ACTIVE', label: `Active Queue (${activeCount})` },
-            { key: 'NEW', label: `New (${newCount})` },
-            { key: 'ACCEPTED', label: 'Accepted' },
-            { key: 'PREPARING', label: 'Preparing' },
-            { key: 'READY', label: 'Ready' },
-            { key: 'PREVIOUS', label: 'Served & Past' },
-          ].map((tab) => (
+        {/* Workspace Mode + Workflow Filter Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3">
+          <div className="flex items-center gap-2">
             <button
-              key={tab.key}
               type="button"
-              onClick={() => setFilterStatus(tab.key)}
-              className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                filterStatus === tab.key
+              onClick={() => setWorkspaceTab('QUEUE')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+                workspaceTab === 'QUEUE'
                   ? 'bg-[#C9A45C] text-[#164B3B]'
-                  : 'bg-[#0F352A]/80 text-[#F8F5EE]/85 hover:bg-[#0F352A]'
+                  : 'bg-[#0F352A] text-[#F8F5EE] hover:bg-black/25'
               }`}
             >
-              {tab.label}
+              <ChefHat className="h-4 w-4" />
+              <span>Kitchen Queue ({activeCount})</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setWorkspaceTab('STOCK')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+                workspaceTab === 'STOCK'
+                  ? 'bg-[#C9A45C] text-[#164B3B]'
+                  : 'bg-[#0F352A] text-[#F8F5EE] hover:bg-black/25'
+              }`}
+            >
+              <Package className="h-4 w-4" />
+              <span>Ingredient Stock</span>
+              {stockSummary.alertCount > 0 && (
+                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                  {stockSummary.alertCount} Low
+                </span>
+              )}
+            </button>
+          </div>
         </div>
+
+        {workspaceTab === 'QUEUE' && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-white/10 pt-3">
+            {[
+              { key: 'ACTIVE', label: `Active Queue (${activeCount})` },
+              { key: 'NEW', label: `New (${newCount})` },
+              { key: 'ACCEPTED', label: 'Accepted' },
+              { key: 'PREPARING', label: 'Preparing' },
+              { key: 'READY', label: 'Ready' },
+              { key: 'PREVIOUS', label: 'Served & Past' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilterStatus(tab.key)}
+                className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                  filterStatus === tab.key
+                    ? 'bg-[#C9A45C] text-[#164B3B]'
+                    : 'bg-[#0F352A]/80 text-[#F8F5EE]/85 hover:bg-[#0F352A]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* [CH-2] Low Stock Alert Banner */}
+      {stockSummary.alertCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-xs text-amber-950 dark:text-amber-100">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="font-extrabold">
+                Low Stock Alert · <span lang="km">ជូនដំណឹងស្តុកគ្រឿងផ្សំទាប</span>
+              </p>
+              <p className="font-semibold opacity-90">
+                {stockSummary.outCount} out of stock, {stockSummary.lowCount} running low. Check ingredients to avoid menu shortages.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setWorkspaceTab('STOCK');
+              setStockFilter('LOW');
+            }}
+            className="min-h-[38px] rounded-xl bg-[#164B3B] px-3.5 py-1.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+          >
+            View Low Stock ({stockSummary.alertCount})
+          </button>
+        </div>
+      )}
 
       {/* Prominent New Order Alert Banner */}
       {liveAlert && (
@@ -200,8 +361,254 @@ export default function KitchenDashboardPage() {
         </div>
       )}
 
-      {/* KDS Ticket Cards Grid */}
-      {loading && orders.length === 0 ? (
+      {workspaceTab === 'STOCK' ? (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-4">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={stockSearch}
+                  onChange={(e) => setStockSearch(e.target.value)}
+                  placeholder="Search ingredient (Khmer / English)..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] py-2 pl-9 pr-3 text-xs font-semibold focus:border-[#C9A45C] focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                {[
+                  { key: 'ALL', label: `All (${stockSummary.total})` },
+                  { key: 'LOW', label: `Low / Out (${stockSummary.alertCount})` },
+                  { key: 'OUT', label: `Out (${stockSummary.outCount})` },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setStockFilter(f.key)}
+                    className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                      stockFilter === f.key
+                        ? 'bg-[#164B3B] text-[#F8F5EE]'
+                        : 'border border-slate-200 dark:border-[#27352E] text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddIngredient((v) => !v)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-extrabold text-[#164B3B] hover:bg-[#DFC180]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Ingredient</span>
+            </button>
+          </div>
+
+          {showAddIngredient && (
+            <form
+              onSubmit={handleCreateIngredient}
+              className="rounded-2xl border border-[#C9A45C]/40 bg-white dark:bg-[#18211D] p-4 grid grid-cols-1 gap-3 sm:grid-cols-6"
+            >
+              <input
+                type="text"
+                required
+                value={newIngForm.name}
+                onChange={(e) => setNewIngForm((p) => ({ ...p, name: e.target.value }))}
+                placeholder="Ingredient name *"
+                className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs font-semibold"
+              />
+              <input
+                type="text"
+                value={newIngForm.nameKh}
+                onChange={(e) => setNewIngForm((p) => ({ ...p, nameKh: e.target.value }))}
+                placeholder="Khmer name (ឈ្មោះខ្មែរ)"
+                className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs font-semibold"
+              />
+              <input
+                type="text"
+                required
+                value={newIngForm.unit}
+                onChange={(e) => setNewIngForm((p) => ({ ...p, unit: e.target.value }))}
+                placeholder="Unit (kg/L/pcs)"
+                className="rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs font-semibold"
+              />
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                required
+                value={newIngForm.quantity}
+                onChange={(e) => setNewIngForm((p) => ({ ...p, quantity: e.target.value }))}
+                placeholder="Qty *"
+                className="rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs font-semibold"
+              />
+              <input
+                type="text"
+                value={newIngForm.category}
+                onChange={(e) => setNewIngForm((p) => ({ ...p, category: e.target.value }))}
+                placeholder="Category"
+                className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs font-semibold"
+              />
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                required
+                value={newIngForm.lowStockThreshold}
+                onChange={(e) =>
+                  setNewIngForm((p) => ({ ...p, lowStockThreshold: e.target.value }))
+                }
+                placeholder="Low alert threshold"
+                className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs font-semibold"
+              />
+              <div className="sm:col-span-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddIngredient(false)}
+                  className="rounded-xl border border-slate-200 dark:border-[#27352E] px-3 py-2 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#164B3B] px-4 py-2 text-xs font-extrabold text-[#F8F5EE]"
+                >
+                  Save Ingredient
+                </button>
+              </div>
+            </form>
+          )}
+
+          {stockLoading && ingredients.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-500">Loading kitchen stock...</div>
+          ) : ingredients.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-12 text-center text-xs text-slate-500">
+              No ingredients match your current filter.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {ingredients.map((item) => {
+                const statusBadge =
+                  item.stockStatus === 'OUT'
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                    : item.stockStatus === 'LOW'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
+                const statusLabel =
+                  item.stockStatus === 'OUT'
+                    ? 'Out'
+                    : item.stockStatus === 'LOW'
+                    ? 'Low'
+                    : 'In stock';
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-2xl border p-4 bg-white dark:bg-[#18211D] space-y-3 ${
+                      item.stockStatus === 'OUT'
+                        ? 'border-rose-300 dark:border-rose-800'
+                        : item.stockStatus === 'LOW'
+                        ? 'border-amber-300 dark:border-amber-800'
+                        : 'border-slate-200 dark:border-[#27352E]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        {item.nameKh && (
+                          <p
+                            lang="km"
+                            className="font-khmer-body truncate text-xs font-bold text-[#A6833E] dark:text-[#DFC180]"
+                          >
+                            {item.nameKh}
+                          </p>
+                        )}
+                        <h3 className="text-sm font-extrabold truncate">{item.name}</h3>
+                        <p className="text-[11px] text-slate-500">
+                          {item.category} · Low below {item.lowStockThreshold} {item.unit}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${statusBadge}`}>
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-[#27352E] pt-3">
+                      <span className="text-base font-extrabold text-[#164B3B] dark:text-[#DFC180]">
+                        {item.quantity} {item.unit}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={adjustingId === item.id || item.quantity <= 0}
+                          onClick={() => handleAdjustStock(item.id, { delta: -1 })}
+                          aria-label={`Decrease ${item.name}`}
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#27352E] hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={adjustingId === item.id}
+                          onClick={() => handleAdjustStock(item.id, { delta: 1 })}
+                          aria-label={`Increase ${item.name}`}
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#27352E] hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRestockTarget(item);
+                            setRestockValue(String(item.quantity));
+                          }}
+                          className="min-h-[36px] rounded-xl bg-[#164B3B] px-3 py-1.5 text-[11px] font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+                        >
+                          Restock
+                        </button>
+                      </div>
+                    </div>
+
+                    {restockTarget?.id === item.id && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0"
+                          value={restockValue}
+                          onChange={(e) => setRestockValue(e.target.value)}
+                          className="w-24 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-2.5 py-1.5 text-xs font-bold"
+                        />
+                        <button
+                          type="button"
+                          disabled={adjustingId === item.id}
+                          onClick={() =>
+                            handleAdjustStock(item.id, { setQuantity: Number(restockValue || 0) })
+                          }
+                          className="rounded-xl bg-[#C9A45C] px-3 py-1.5 text-[11px] font-extrabold text-[#164B3B]"
+                        >
+                          Set
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRestockTarget(null)}
+                          className="text-[11px] font-semibold text-slate-400"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* KDS Ticket Cards Grid */}
+          {loading && orders.length === 0 ? (
         <div className="py-16 text-center text-xs text-slate-500">Loading kitchen tickets...</div>
       ) : displayedOrders.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-14 text-center">
@@ -340,19 +747,23 @@ export default function KitchenDashboardPage() {
                     {ord.status === 'PREPARING' && (
                       <button
                         type="button"
+                        disabled={updatingOrderId === ord.id}
                         onClick={() => handleStatusUpdate(ord.id, 'READY')}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-700 active:scale-[0.99]"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
                       >
                         <Bell className="h-4 w-4" />
-                        <span>Mark Ready to Serve</span>
+                        <span>
+                          {updatingOrderId === ord.id ? 'Updating...' : 'Mark Ready to Serve'}
+                        </span>
                       </button>
                     )}
 
                     {ord.status === 'READY' && (
                       <button
                         type="button"
+                        disabled={updatingOrderId === ord.id}
                         onClick={() => handleStatusUpdate(ord.id, 'SERVED')}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#164B3B] py-3 text-xs font-extrabold text-[#DFC180] shadow-sm hover:bg-[#0F352A] active:scale-[0.99]"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#164B3B] py-3 text-xs font-extrabold text-[#DFC180] shadow-sm hover:bg-[#0F352A] active:scale-[0.99] disabled:opacity-60"
                       >
                         <Utensils className="h-4 w-4" />
                         <span>Mark Served</span>
@@ -364,6 +775,8 @@ export default function KitchenDashboardPage() {
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

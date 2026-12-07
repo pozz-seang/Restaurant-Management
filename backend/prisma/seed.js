@@ -710,6 +710,7 @@ async function seedDatabase(options = { disconnect: true }) {
         restaurantId: restaurant.id,
         orderNumber: 'ORD-20261128-1001',
         trackingToken: 'SK-DEMO-1001',
+        isDemo: true,
         tableId: createdTables[0].id,
         orderType: 'DINE_IN',
         customerName: 'Dara Sokha',
@@ -718,6 +719,8 @@ async function seedDatabase(options = { disconnect: true }) {
         taxAmount: 0,
         serviceChargeAmount: 0,
         totalAmount: ord1Total,
+        exchangeRateKhr: 4100,
+        totalAmountKhr: Math.round((ord1Total * 4100) / 100) * 100,
         paymentStatus: 'PAID',
         acceptedAt: new Date(Date.now() - 3600000),
         preparingAt: new Date(Date.now() - 3200000),
@@ -775,6 +778,7 @@ async function seedDatabase(options = { disconnect: true }) {
         restaurantId: restaurant.id,
         orderNumber: 'ORD-20261128-1002',
         trackingToken: 'SK-DEMO-1002',
+        isDemo: true,
         tableId: createdTables[1].id,
         orderType: 'DINE_IN',
         customerName: 'Sreyneath Chan',
@@ -784,6 +788,8 @@ async function seedDatabase(options = { disconnect: true }) {
         taxAmount: 0,
         serviceChargeAmount: 0,
         totalAmount: ord2Total,
+        exchangeRateKhr: 4100,
+        totalAmountKhr: Math.round((ord2Total * 4100) / 100) * 100,
         paymentStatus: 'UNPAID',
         items: {
           create: [
@@ -808,6 +814,35 @@ async function seedDatabase(options = { disconnect: true }) {
       where: { id: createdTables[1].id },
       data: { status: 'OCCUPIED' },
     });
+  }
+
+  // Seed realistic Cambodian ingredient inventory when empty & flag allows
+  if (process.env.SEED_DEMO_INGREDIENTS !== 'false') {
+    const existingIngredients = await prisma.ingredientStock.count({
+      where: { restaurantId: restaurant.id },
+    });
+    if (existingIngredients === 0) {
+      const seedIngredients = [
+        { name: 'Freshwater River Fish Fillet', nameKh: 'សាច់ត្រីទន្លេសាប', category: 'Proteins', unit: 'kg', quantity: 14.5, lowStockThreshold: 5 },
+        { name: 'Tenderloin Beef', nameKh: 'សាច់គោផុយ', category: 'Proteins', unit: 'kg', quantity: 4.0, lowStockThreshold: 5 }, // Low
+        { name: 'Pork Belly & Shoulder', nameKh: 'សាច់ជ្រូក', category: 'Proteins', unit: 'kg', quantity: 9.0, lowStockThreshold: 4 },
+        { name: 'Farm Duck Eggs', nameKh: 'ពងទា', category: 'Proteins', unit: 'pcs', quantity: 80, lowStockThreshold: 24 },
+        { name: 'Fresh Coconut Cream', nameKh: 'ខ្ទិះដូងស្រស់', category: 'Dairy & Liquids', unit: 'L', quantity: 3.0, lowStockThreshold: 4 }, // Low
+        { name: 'Yellow Kroeung Paste', nameKh: 'គ្រឿងបុកពណ៌លឿង', category: 'Spices & Pastes', unit: 'kg', quantity: 6.5, lowStockThreshold: 2.5 },
+        { name: 'Noni Leaves (Slek Nhor)', nameKh: 'ស្លឹកញ', category: 'Herbs & Greens', unit: 'bunches', quantity: 0, lowStockThreshold: 6 }, // Out
+        { name: 'Kampot Black & Red Pepper', nameKh: 'ម្រេចកំពត', category: 'Spices & Pastes', unit: 'kg', quantity: 2.8, lowStockThreshold: 1 },
+        { name: 'Organic Palm Sugar', nameKh: 'ស្ករត្នោត', category: 'Pantry', unit: 'kg', quantity: 12.0, lowStockThreshold: 3 },
+        { name: 'Phka Rumduol Jasmine Rice', nameKh: 'អង្ករផ្ការំដួល', category: 'Grains', unit: 'kg', quantity: 48.0, lowStockThreshold: 15 },
+        { name: 'Fresh Sugarcane Juice', nameKh: 'ទឹកអំពៅស្រស់', category: 'Beverages', unit: 'L', quantity: 2.0, lowStockThreshold: 4 }, // Low
+        { name: 'Fresh Kumquat & Lime', nameKh: 'ក្រូចឆ្មារ និងក្រូចឃ្វិច', category: 'Produce', unit: 'kg', quantity: 5.5, lowStockThreshold: 2 },
+      ];
+      await prisma.ingredientStock.createMany({
+        data: seedIngredients.map((item) => ({
+          restaurantId: restaurant.id,
+          ...item,
+        })),
+      });
+    }
   }
 
   console.log('SRE KHMER seed & upgrade completed successfully!');

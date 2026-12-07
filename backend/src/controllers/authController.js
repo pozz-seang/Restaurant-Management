@@ -4,6 +4,12 @@ const { z } = require('zod');
 const { prisma } = require('../config/db');
 const { JWT_SECRET } = require('../middleware/authMiddleware');
 const { logAudit } = require('../utils/auditLogger');
+const { validateCambodianPhone } = require('../utils/validation');
+
+function sanitizeUserPhone(phone) {
+  if (!phone || /^n\/?a$/i.test(String(phone).trim())) return null;
+  return phone;
+}
 
 const loginSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -90,7 +96,7 @@ async function login(req, res, next) {
           id: user.id,
           email: user.email,
           fullName: user.fullName,
-          phone: user.phone,
+          phone: sanitizeUserPhone(user.phone),
           role: user.role.name,
           roleDisplayName: user.role.displayName,
           permissions: user.role.permissions.map((p) => p.code),
@@ -107,6 +113,13 @@ async function register(req, res, next) {
   try {
     const parsed = registerSchema.parse(req.body);
     const email = parsed.email.toLowerCase().trim();
+    const phoneCheck = validateCambodianPhone(parsed.phone, { required: false });
+    if (!phoneCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: phoneCheck.error,
+      });
+    }
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -140,7 +153,7 @@ async function register(req, res, next) {
         email,
         passwordHash,
         fullName: parsed.fullName,
-        phone: parsed.phone || null,
+        phone: phoneCheck.canonical,
         roleId: role.id,
         restaurantId: restaurant ? restaurant.id : null,
         isActive: true,
@@ -161,7 +174,7 @@ async function register(req, res, next) {
           id: newUser.id,
           email: newUser.email,
           fullName: newUser.fullName,
-          phone: newUser.phone,
+          phone: sanitizeUserPhone(newUser.phone),
           role: newUser.role.name,
           roleDisplayName: newUser.role.displayName,
           permissions: newUser.role.permissions.map((p) => p.code),
@@ -206,7 +219,7 @@ async function getMe(req, res, next) {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
-        phone: user.phone,
+        phone: sanitizeUserPhone(user.phone),
         role: user.role.name,
         roleDisplayName: user.role.displayName,
         permissions: user.role.permissions.map((p) => p.code),

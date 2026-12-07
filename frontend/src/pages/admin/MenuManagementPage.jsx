@@ -198,8 +198,8 @@ export default function MenuManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">Menu Management</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-serif text-2xl font-bold text-[#164B3B] dark:text-[#F8F5EE]">Menu Management</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Create and manage dishes, pricing, availability, size variations, and extras.
           </p>
         </div>
@@ -336,14 +336,14 @@ export default function MenuManagementPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-[#202824]/65 p-4 backdrop-blur-sm animate-backdrop-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl animate-modal-in">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h2 className="font-serif text-xl font-bold text-slate-900">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl border-t-4 border-[#C9A45C] animate-modal-in">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-xl font-bold text-slate-900 dark:text-[#F8F5EE]">
                 {editingItem ? `Edit Dish: ${editingItem.name}` : 'Create New Menu Item'}
               </h2>
               <button

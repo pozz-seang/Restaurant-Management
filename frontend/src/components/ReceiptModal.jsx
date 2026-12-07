@@ -1,11 +1,15 @@
 import React from 'react';
 import { Printer, X, CheckCircle2 } from 'lucide-react';
 import { PLACEHOLDER_ASSETS, RESTAURANT_BRAND } from '../config/assets';
+import { formatPhnomPenhDateTime } from '../utils/datetime';
+import { RESTAURANT_CONFIG, formatUsdKhr, formatExchangeRateNote } from '../config/restaurantConfig';
 
 export default function ReceiptModal({ order, restaurant, onClose }) {
   if (!order) return null;
 
   const symbol = restaurant?.settings?.currencySymbol || '$';
+  const khrPerUsd =
+    order.exchangeRateKhr || restaurant?.settings?.khrPerUsd || RESTAURANT_CONFIG.KHR_PER_USD;
 
   const handlePrint = () => {
     window.print();
@@ -13,7 +17,7 @@ export default function ReceiptModal({ order, restaurant, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d1630]/70 p-4 backdrop-blur-sm animate-backdrop-in"
+      className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-[#0d1630]/70 p-4 backdrop-blur-sm animate-backdrop-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -67,17 +71,25 @@ export default function ReceiptModal({ order, restaurant, onClose }) {
               <span className="font-semibold">{order.trackingToken}</span>
             </div>
             <div className="flex justify-between">
-              <span>Date:</span>
-              <span>{new Date(order.createdAt).toLocaleString()}</span>
+              <span>Date (UTC+7):</span>
+              <span>{formatPhnomPenhDateTime(order.createdAt)}</span>
             </div>
             <div className="flex justify-between">
               <span>Service Type:</span>
               <span className="font-bold">
                 {order.orderType === 'DINE_IN'
                   ? `Dine-In (${order.table?.tableNumber || 'Table'})`
+                  : order.orderType === 'DELIVERY'
+                  ? 'Delivery'
                   : 'Takeaway'}
               </span>
             </div>
+            {order.orderType === 'DELIVERY' && order.deliveryAddress && (
+              <div className="flex justify-between gap-2 text-[11px]">
+                <span>Address:</span>
+                <span className="text-right font-semibold">{order.deliveryAddress}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span>Customer:</span>
               <span>{order.customerName || 'Guest'}</span>
@@ -154,10 +166,10 @@ export default function ReceiptModal({ order, restaurant, onClose }) {
             )}
             <div className="flex justify-between border-t border-slate-300 pt-1.5 text-sm font-extrabold text-[#164B3B]">
               <span>TOTAL:</span>
-              <span>
-                {symbol}
-                {Number(order.totalAmount).toFixed(2)}
-              </span>
+              <span className="text-right">{formatUsdKhr(order.totalAmount, symbol, khrPerUsd)}</span>
+            </div>
+            <div className="text-right text-[10px] text-slate-500">
+              {formatExchangeRateNote(khrPerUsd)}
             </div>
             <div className="flex justify-between pt-1">
               <span>Payment Status:</span>

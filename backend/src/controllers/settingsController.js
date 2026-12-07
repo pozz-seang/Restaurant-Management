@@ -1,5 +1,6 @@
 const { prisma } = require('../config/db');
 const { logAudit } = require('../utils/auditLogger');
+const { RESTAURANT_CONFIG } = require('../config/restaurantConfig');
 
 async function getRestaurantSettings(_req, res, next) {
   try {
@@ -23,6 +24,11 @@ async function getRestaurantSettings(_req, res, next) {
               ...restaurant.settings,
               taxPercentage: Number(restaurant.settings.taxPercentage),
               serviceChargePercentage: Number(restaurant.settings.serviceChargePercentage),
+              khrPerUsd: RESTAURANT_CONFIG.KHR_PER_USD,
+              khrRoundTo: RESTAURANT_CONFIG.KHR_ROUND_TO,
+              sandboxPaymentEnabled: RESTAURANT_CONFIG.ENABLE_SANDBOX_PAYMENT,
+              openTime: RESTAURANT_CONFIG.OPEN_TIME,
+              closeTime: RESTAURANT_CONFIG.CLOSE_TIME,
             }
           : null,
       },

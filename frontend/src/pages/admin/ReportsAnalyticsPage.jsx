@@ -94,11 +94,11 @@ export default function ReportsAnalyticsPage() {
       {/* Header & Export Actions */}
       <div className="no-print flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">
+          <h1 className="font-serif text-2xl font-bold text-[#164B3B] dark:text-[#F8F5EE]">
             Financial Reports & Analytics
           </h1>
-          <p className="text-xs text-slate-500">
-            Daily, weekly, monthly, and annual sales breakdowns, best-selling dishes, and exportable statements.
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Daily, weekly, monthly, and annual sales breakdowns, best-selling dishes, and exportable statements (UTC+7).
           </p>
         </div>
 

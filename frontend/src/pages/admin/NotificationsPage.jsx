@@ -5,6 +5,7 @@ import { getSocket } from '../../services/socket';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import ReservationDetailModal from '../../components/ReservationDetailModal';
+import { formatPhnomPenhDateTime } from '../../utils/datetime';
 
 export default function NotificationsPage() {
   const { user } = useAuth();
@@ -204,8 +205,8 @@ export default function NotificationsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-extrabold">{n.title}</p>
-                    <span className="text-[11px] text-slate-400 shrink-0">
-                      {new Date(n.createdAt).toLocaleString()}
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                      {formatPhnomPenhDateTime(n.createdAt)} (UTC+7)
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{n.message}</p>

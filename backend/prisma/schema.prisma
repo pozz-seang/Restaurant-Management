@@ -56,8 +56,9 @@ model Restaurant {
   tables        RestaurantTable[]
   qrCodes       QrCode[]
   orders        Order[]
-  reservations  Reservation[]
-  notifications Notification[]
+  reservations     Reservation[]
+  notifications    Notification[]
+  ingredientStocks IngredientStock[]
 
   @@map("restaurants")
 }
@@ -266,10 +267,15 @@ model Order {
   idempotencyKey      String?              @unique @map("idempotency_key")
   tableId             String?              @map("table_id")
   userId              String?              @map("user_id")
+  guestToken          String?              @map("guest_token")
+  isDemo              Boolean              @default(false) @map("is_demo")
   orderType           String               @default("DINE_IN") @map("order_type")
   customerName        String?              @map("customer_name")
   customerPhone       String?              @map("customer_phone")
   deliveryAddress     String?              @map("delivery_address") @db.Text
+  deliveryLat         Decimal?             @map("delivery_lat") @db.Decimal(10, 7)
+  deliveryLng         Decimal?             @map("delivery_lng") @db.Decimal(10, 7)
+  deliveryNote        String?              @map("delivery_note") @db.Text
   specialInstructions String?              @map("special_instructions") @db.Text
   status              String               @default("NEW")
   cancelReason        String?              @map("cancel_reason") @db.Text
@@ -279,6 +285,8 @@ model Order {
   taxAmount           Decimal              @default(0.00) @map("tax_amount") @db.Decimal(10, 2)
   serviceChargeAmount Decimal              @default(0.00) @map("service_charge_amount") @db.Decimal(10, 2)
   totalAmount         Decimal              @map("total_amount") @db.Decimal(10, 2)
+  exchangeRateKhr     Int                  @default(4100) @map("exchange_rate_khr")
+  totalAmountKhr      Int?                 @map("total_amount_khr")
   paymentStatus       String               @default("UNPAID") @map("payment_status")
   processedById       String?              @map("processed_by_id")
   acceptedAt          DateTime?            @map("accepted_at")
@@ -303,7 +311,26 @@ model Order {
   @@index([restaurantId, createdAt])
   @@index([tableId])
   @@index([userId])
+  @@index([guestToken])
+  @@index([isDemo])
   @@map("orders")
+}
+
+model IngredientStock {
+  id                String     @id @default(uuid())
+  restaurantId      String     @map("restaurant_id")
+  name              String
+  nameKh            String?    @map("name_kh")
+  category          String     @default("Pantry")
+  unit              String     @default("kg")
+  quantity          Decimal    @default(0) @db.Decimal(10, 2)
+  lowStockThreshold Decimal    @default(5) @map("low_stock_threshold") @db.Decimal(10, 2)
+  lastUpdated       DateTime   @default(now()) @map("last_updated")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  restaurant        Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+  @@map("ingredient_stocks")
 }
 
 model OrderStatusHistory {

@@ -14,6 +14,7 @@ const qrCodeController = require('../controllers/qrCodeController');
 const orderController = require('../controllers/orderController');
 const paymentController = require('../controllers/paymentController');
 const reportController = require('../controllers/reportController');
+const ingredientController = require('../controllers/ingredientController');
 
 // Health check
 router.get('/health', (_req, res) => {
@@ -174,8 +175,9 @@ router.delete(
 
 // 7. Orders Routes
 router.post('/orders', optionalAuth, orderController.createOrder);
-router.get('/orders/track/:reference', orderController.trackOrderByReference);
-router.get('/orders/history', orderController.getCustomerOrderHistory);
+router.get('/orders/track/:reference', optionalAuth, orderController.trackOrderByReference);
+router.get('/orders/history', optionalAuth, orderController.getCustomerOrderHistory);
+router.post('/orders/claim-guest', authenticate, orderController.claimGuestOrders);
 router.get('/orders/my', authenticate, orderController.getMyOrders);
 router.get(
   '/orders',
@@ -205,6 +207,12 @@ router.post(
   authenticate,
   authorizeRoles('SUPER_ADMIN', 'ADMIN', 'CASHIER'),
   orderController.cancelOrder
+);
+router.post(
+  '/orders/:id/void-refund',
+  authenticate,
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'CASHIER'),
+  orderController.voidOrRefundOrder
 );
 
 // 8. Payments Routes
@@ -313,9 +321,24 @@ router.get('/notifications', authenticate, async (req, res, next) => {
         order: { include: { table: true } },
       },
       orderBy: { createdAt: 'desc' },
-      take: 60,
+      take: 80,
     });
-    res.json({ success: true, data: notifications });
+
+    // Deduplicate identical event notifications per entity (keeping most recent)
+    const seen = new Set();
+    const deduped = [];
+    for (const n of notifications) {
+      const entityKey = n.orderId
+        ? `${n.type}:ORD:${n.orderId}:${n.targetRole || ''}`
+        : n.reservationId
+        ? `${n.type}:RES:${n.reservationId}:${n.targetRole || ''}`
+        : n.id;
+      if (seen.has(entityKey)) continue;
+      seen.add(entityKey);
+      deduped.push(n);
+    }
+
+    res.json({ success: true, data: deduped.slice(0, 60) });
   } catch (err) {
     next(err);
   }
@@ -351,5 +374,31 @@ router.put('/notifications/read-all', authenticate, async (req, res, next) => {
     next(err);
   }
 });
+
+// 12. Kitchen Ingredient Stock Routes (Phase G - [CH-2])
+router.get(
+  '/ingredients',
+  authenticate,
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'KITCHEN'),
+  ingredientController.getIngredients
+);
+router.post(
+  '/ingredients',
+  authenticate,
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'KITCHEN'),
+  ingredientController.createIngredient
+);
+router.put(
+  '/ingredients/:id',
+  authenticate,
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'KITCHEN'),
+  ingredientController.updateIngredient
+);
+router.post(
+  '/ingredients/:id/adjust',
+  authenticate,
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'KITCHEN'),
+  ingredientController.adjustIngredientStock
+);
 
 module.exports = router;

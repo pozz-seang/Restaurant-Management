@@ -1,7 +1,12 @@
+const crypto = require('crypto');
 const { z } = require('zod');
 const { prisma } = require('../config/db');
 const { emitOrderEvent, emitTableEvent } = require('../sockets/socketManager');
 const { logAudit } = require('../utils/auditLogger');
+const { getPhnomPenhDateKey, buildPhnomPenhDateFilter } = require('../utils/timezone');
+const { syncTableStatusAfterRelease } = require('../utils/tableState');
+const { RESTAURANT_CONFIG, usdToKhr } = require('../config/restaurantConfig');
+const { validateCambodianPhone } = require('../utils/validation');
 
 const VALID_ORDER_STATUSES = [
   'NEW',
@@ -23,15 +28,69 @@ const KITCHEN_ALLOWED_STATUSES = [
   'COMPLETED',
 ];
 
+const ORDER_TRANSITIONS = {
+  NEW: ['ACCEPTED', 'CONFIRMED', 'PREPARING', 'CANCELLED'],
+  ACCEPTED: ['PREPARING', 'READY', 'CANCELLED'],
+  CONFIRMED: ['PREPARING', 'READY', 'CANCELLED'],
+  PREPARING: ['READY', 'CANCELLED'],
+  READY: ['SERVED', 'COMPLETED', 'CANCELLED'],
+  SERVED: ['COMPLETED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+function deriveOrderOrigin(order) {
+  const firstNote = order.statusHistory?.[0]?.note || '';
+  if (firstNote.includes('[QR_TABLE]')) return 'QR_TABLE';
+  if (firstNote.includes('[RESERVATION]')) return 'RESERVATION';
+  if (firstNote.includes('[WALK_IN]')) return 'WALK_IN';
+  if (order.orderType === 'TAKEAWAY' || firstNote.includes('[TAKEAWAY]')) return 'TAKEAWAY';
+  if (order.orderType === 'DELIVERY' || firstNote.includes('[DELIVERY]')) return 'DELIVERY';
+  if (order.tableId && !order.processedById) return 'QR_TABLE';
+  if (order.tableId) return 'WALK_IN';
+  return 'WALK_IN';
+}
+
 function formatOrder(order) {
   if (!order) return null;
+  const payments = (order.payments || []).map((p) => ({
+    ...p,
+    amount: Number(p.amount),
+    refundAmount: Number(p.refundAmount),
+  }));
+  const paidAmount = payments
+    .filter((p) => p.status === 'PAID')
+    .reduce((sum, p) => sum + Math.max(0, p.amount - p.refundAmount), 0);
+  const totalAmount = Number(order.totalAmount);
+  const remainingBalance = Number(Math.max(0, totalAmount - paidAmount).toFixed(2));
+  const exchangeRateKhr = Number(order.exchangeRateKhr || RESTAURANT_CONFIG.KHR_PER_USD);
+  const totalAmountKhr =
+    order.totalAmountKhr !== null && order.totalAmountKhr !== undefined
+      ? Number(order.totalAmountKhr)
+      : usdToKhr(totalAmount, exchangeRateKhr);
+  const deliveryLat =
+    order.deliveryLat !== null && order.deliveryLat !== undefined ? Number(order.deliveryLat) : null;
+  const deliveryLng =
+    order.deliveryLng !== null && order.deliveryLng !== undefined ? Number(order.deliveryLng) : null;
+
   return {
     ...order,
+    orderOrigin: deriveOrderOrigin(order),
     subtotal: Number(order.subtotal),
     discountAmount: Number(order.discountAmount || 0),
     taxAmount: Number(order.taxAmount),
     serviceChargeAmount: Number(order.serviceChargeAmount),
-    totalAmount: Number(order.totalAmount),
+    totalAmount,
+    exchangeRateKhr,
+    totalAmountKhr,
+    deliveryLat,
+    deliveryLng,
+    deliveryMapUrl:
+      deliveryLat !== null && deliveryLng !== null
+        ? `https://www.google.com/maps?q=${deliveryLat},${deliveryLng}`
+        : null,
+    amountPaid: Number(paidAmount.toFixed(2)),
+    remainingBalance,
     items: (order.items || []).map((item) => ({
       ...item,
       unitPrice: Number(item.unitPrice),
@@ -43,11 +102,7 @@ function formatOrder(order) {
         price: Number(ext.price),
       })),
     })),
-    payments: (order.payments || []).map((p) => ({
-      ...p,
-      amount: Number(p.amount),
-      refundAmount: Number(p.refundAmount),
-    })),
+    payments,
     statusHistory: order.statusHistory || [],
   };
 }
@@ -58,16 +113,27 @@ const createOrderSchema = z.object({
   tableNumber: z.string().optional().nullable(),
   tableId: z.string().optional().nullable(),
   idempotencyKey: z.string().max(128).optional().nullable(),
+  guestToken: z.string().max(128).optional().nullable(),
   orderType: z.enum(['DINE_IN', 'TAKEAWAY', 'DELIVERY']).default('DINE_IN'),
   customerName: z.string().max(120).optional().nullable(),
   customerPhone: z.string().max(40).optional().nullable(),
   deliveryAddress: z.string().max(400).optional().nullable(),
+  deliveryLat: z.coerce.number().min(-90).max(90).optional().nullable(),
+  deliveryLng: z.coerce.number().min(-180).max(180).optional().nullable(),
+  deliveryNote: z.string().max(300).optional().nullable(),
   specialInstructions: z.string().max(500).optional().nullable(),
   items: z
     .array(
       z.object({
         menuItemId: z.string().min(1, 'Menu item ID is required'),
-        quantity: z.coerce.number().int().positive('Quantity must be at least 1').max(99),
+        quantity: z.coerce
+          .number()
+          .int()
+          .positive('Quantity must be at least 1')
+          .max(
+            RESTAURANT_CONFIG.MAX_QTY_PER_ITEM,
+            `Maximum ${RESTAURANT_CONFIG.MAX_QTY_PER_ITEM} per item; please contact the restaurant for larger orders.`
+          ),
         variantId: z.string().optional().nullable(),
         extraIds: z.array(z.string()).optional().default([]),
         specialInstructions: z.string().max(300).optional().nullable(),
@@ -79,6 +145,18 @@ const createOrderSchema = z.object({
 async function createOrder(req, res, next) {
   try {
     const parsed = createOrderSchema.parse(req.body);
+    let cleanCustomerPhone = null;
+    if (parsed.customerPhone && !/^n\/?a$/i.test(parsed.customerPhone.trim())) {
+      const phoneCheck = validateCambodianPhone(parsed.customerPhone, { required: false });
+      if (!phoneCheck.valid) {
+        return res.status(400).json({
+          success: false,
+          message: phoneCheck.error,
+        });
+      }
+      cleanCustomerPhone = phoneCheck.canonical;
+    }
+
     const idempotencyKey = (
       parsed.idempotencyKey ||
       req.headers['x-idempotency-key'] ||
@@ -189,6 +267,12 @@ async function createOrder(req, res, next) {
                 tableNumber: parsed.tableNumber.trim().toUpperCase(),
               },
             },
+          });
+        }
+        if (tableRecord && !tableRecord.isActive) {
+          return res.status(403).json({
+            success: false,
+            message: 'This table is currently inactive and cannot accept new orders.',
           });
         }
       }
@@ -308,10 +392,41 @@ async function createOrder(req, res, next) {
     const serviceChargeAmount = Number((subtotal * serviceRate).toFixed(2));
     const totalAmount = Number((subtotal + taxAmount + serviceChargeAmount).toFixed(2));
 
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const dateStr = getPhnomPenhDateKey().replace(/-/g, '');
+    const randomSuffix = crypto.randomInt(1000, 10000);
     const orderNumber = `ORD-${dateStr}-${randomSuffix}`;
-    const trackingToken = `SK-${Math.random().toString(36).substring(2, 7).toUpperCase()}-${randomSuffix}`;
+    const trackingToken = `SK-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+    const guestToken =
+      parsed.guestToken?.trim() || req.headers['x-guest-token']?.toString().trim() || null;
+    const exchangeRateKhr = RESTAURANT_CONFIG.KHR_PER_USD;
+    const totalAmountKhr = usdToKhr(totalAmount, exchangeRateKhr);
+
+    let originTag = '[WALK_IN]';
+    if (parsed.orderType === 'DELIVERY') {
+      originTag = '[DELIVERY]';
+    } else if (parsed.orderType === 'TAKEAWAY') {
+      originTag = '[TAKEAWAY]';
+    } else if (parsed.tableToken || parsed.qrCode) {
+      originTag = '[QR_TABLE]';
+    } else if (tableRecord) {
+      const now = new Date();
+      const nearWindowEnd = new Date(now.getTime() + 30 * 60 * 1000);
+      const activeRes = await prisma.reservation.findFirst({
+        where: {
+          tableId: tableRecord.id,
+          OR: [
+            { status: 'ARRIVED' },
+            {
+              status: 'CONFIRMED',
+              reservationTime: { lte: nearWindowEnd },
+              endTime: { gte: now },
+            },
+          ],
+        },
+        select: { id: true },
+      });
+      originTag = activeRes ? '[RESERVATION]' : '[WALK_IN]';
+    }
 
     // 4. Create Order, Initial Status History, Table Update & Kitchen Notification atomically in a Transaction
     const { createdOrder, updatedTable } = await prisma.$transaction(async (tx) => {
@@ -323,11 +438,23 @@ async function createOrder(req, res, next) {
           idempotencyKey,
           tableId: tableRecord ? tableRecord.id : null,
           userId: req.user?.id || null,
+          guestToken,
+          isDemo: false,
           orderType: parsed.orderType,
           customerName: parsed.customerName?.trim() || req.user?.fullName || 'Guest Customer',
-          customerPhone: parsed.customerPhone?.trim() || null,
+          customerPhone: cleanCustomerPhone,
           deliveryAddress:
             parsed.orderType === 'DELIVERY' ? parsed.deliveryAddress?.trim() || null : null,
+          deliveryLat:
+            parsed.orderType === 'DELIVERY' && parsed.deliveryLat != null
+              ? Number(parsed.deliveryLat)
+              : null,
+          deliveryLng:
+            parsed.orderType === 'DELIVERY' && parsed.deliveryLng != null
+              ? Number(parsed.deliveryLng)
+              : null,
+          deliveryNote:
+            parsed.orderType === 'DELIVERY' ? parsed.deliveryNote?.trim() || null : null,
           specialInstructions: parsed.specialInstructions?.trim() || null,
           status: 'NEW',
           subtotal,
@@ -335,6 +462,8 @@ async function createOrder(req, res, next) {
           taxAmount,
           serviceChargeAmount,
           totalAmount,
+          exchangeRateKhr,
+          totalAmountKhr,
           paymentStatus: 'UNPAID',
           items: {
             create: orderItemsPayload,
@@ -345,10 +474,10 @@ async function createOrder(req, res, next) {
               toStatus: 'NEW',
               changedById: req.user?.id || null,
               note: tableRecord
-                ? `Order submitted from Table ${tableRecord.tableNumber}`
+                ? `${originTag} Order submitted from Table ${tableRecord.tableNumber}`
                 : parsed.orderType === 'DELIVERY'
-                ? 'Delivery order submitted'
-                : 'Takeaway order submitted',
+                ? `${originTag} Delivery order submitted`
+                : `${originTag} Takeaway order submitted`,
             },
           },
         },
@@ -423,13 +552,7 @@ async function getOrders(req, res, next) {
       where.tableId = tableId;
     }
     if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) where.createdAt.gte = new Date(startDate);
-      if (endDate) {
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        where.createdAt.lte = end;
-      }
+      where.createdAt = buildPhnomPenhDateFilter(startDate, endDate);
     }
     if (search && search.trim()) {
       const q = search.trim();
@@ -496,19 +619,44 @@ async function getOrderById(req, res, next) {
 async function trackOrderByReference(req, res, next) {
   try {
     const { reference } = req.params;
-    const cleanRef = reference.trim().toUpperCase();
+    const cleanRef = String(reference || '').trim().toUpperCase();
+    const phoneParam = req.query.phone ? String(req.query.phone).replace(/\D/g, '') : '';
+    const isStaff = req.user && ['SUPER_ADMIN', 'ADMIN', 'CASHIER', 'KITCHEN'].includes(req.user.role);
 
-    const order = await prisma.order.findFirst({
-      where: {
-        OR: [{ trackingToken: cleanRef }, { orderNumber: cleanRef }, { id: reference.trim() }],
-      },
-      include: {
-        table: true,
-        items: { include: { extras: true } },
-        payments: true,
-        statusHistory: { orderBy: { createdAt: 'asc' } },
-      },
-    });
+    let order = null;
+    if (cleanRef.startsWith('SK-') || isStaff) {
+      order = await prisma.order.findFirst({
+        where: {
+          OR: isStaff
+            ? [{ trackingToken: cleanRef }, { orderNumber: cleanRef }, { id: reference.trim() }]
+            : [{ trackingToken: cleanRef }],
+        },
+        include: {
+          table: true,
+          items: { include: { extras: true } },
+          payments: true,
+          statusHistory: { orderBy: { createdAt: 'asc' } },
+        },
+      });
+    } else if (phoneParam.length >= 6) {
+      // Guest recovery via orderNumber + matching phone only (never sequential orderNumber alone)
+      const byOrderNum = await prisma.order.findUnique({
+        where: { orderNumber: cleanRef },
+        include: {
+          table: true,
+          items: { include: { extras: true } },
+          payments: true,
+          statusHistory: { orderBy: { createdAt: 'asc' } },
+        },
+      });
+      if (
+        byOrderNum &&
+        byOrderNum.customerPhone &&
+        byOrderNum.customerPhone.replace(/\D/g, '').endsWith(phoneParam.slice(-6))
+      ) {
+        order = byOrderNum;
+      }
+    }
 
     if (!order) {
       return res.status(404).json({
@@ -528,23 +676,37 @@ async function trackOrderByReference(req, res, next) {
 
 async function getCustomerOrderHistory(req, res, next) {
   try {
-    const { references } = req.query;
-    if (!references) {
-      return res.json({ success: true, data: [] });
+    const { references, guestToken: queryGuestToken } = req.query;
+    const guestToken =
+      (queryGuestToken ? String(queryGuestToken).trim() : '') ||
+      (req.headers['x-guest-token'] ? String(req.headers['x-guest-token']).trim() : '');
+
+    // Signed-in user or guest token takes priority and excludes demo rows cleanly
+    const orClauses = [];
+    if (req.user?.id) {
+      orClauses.push({ userId: req.user.id });
+    }
+    if (guestToken) {
+      orClauses.push({ guestToken });
+    }
+    if (references) {
+      const refList = String(references)
+        .split(',')
+        .map((r) => r.trim().toUpperCase())
+        .filter((r) => r.startsWith('SK-') && !r.startsWith('SK-DEMO-'));
+      if (refList.length > 0) {
+        orClauses.push({ trackingToken: { in: refList } });
+      }
     }
 
-    const refList = String(references)
-      .split(',')
-      .map((r) => r.trim().toUpperCase())
-      .filter(Boolean);
-
-    if (refList.length === 0) {
+    if (orClauses.length === 0) {
       return res.json({ success: true, data: [] });
     }
 
     const orders = await prisma.order.findMany({
       where: {
-        OR: [{ trackingToken: { in: refList } }, { orderNumber: { in: refList } }],
+        isDemo: false,
+        OR: orClauses,
       },
       include: {
         table: true,
@@ -552,11 +714,42 @@ async function getCustomerOrderHistory(req, res, next) {
         payments: true,
       },
       orderBy: { createdAt: 'desc' },
+      take: 30,
     });
 
     return res.json({
       success: true,
       data: orders.map(formatOrder),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function claimGuestOrders(req, res, next) {
+  try {
+    const schema = z.object({
+      guestToken: z.string().min(4).max(128),
+    });
+    const { guestToken } = schema.parse(req.body);
+    if (!req.user?.id) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+
+    const result = await prisma.order.updateMany({
+      where: {
+        guestToken: guestToken.trim(),
+        userId: null,
+        isDemo: false,
+      },
+      data: {
+        userId: req.user.id,
+      },
+    });
+
+    return res.json({
+      success: true,
+      data: { claimedCount: result.count },
     });
   } catch (err) {
     next(err);
@@ -583,11 +776,42 @@ async function updateOrderStatus(req, res, next) {
 
     const existing = await prisma.order.findUnique({
       where: { id },
-      include: { table: true },
+      include: {
+        table: true,
+        items: { include: { extras: true } },
+        payments: true,
+        statusHistory: { orderBy: { createdAt: 'asc' } },
+      },
     });
 
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    if (existing.status === status) {
+      return res.json({
+        success: true,
+        message: `Order status is already ${status}`,
+        data: formatOrder(existing),
+      });
+    }
+
+    if (
+      status === 'CANCELLED' &&
+      (existing.status === 'COMPLETED' || existing.paymentStatus === 'PAID')
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Paid or completed orders cannot be cancelled directly. Use Void / Refund instead.',
+      });
+    }
+
+    const allowedNext = ORDER_TRANSITIONS[existing.status] || [];
+    if (!allowedNext.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid order status transition from ${existing.status} to ${status}.`,
+      });
     }
 
     const now = new Date();
@@ -606,76 +830,116 @@ async function updateOrderStatus(req, res, next) {
     if (status === 'COMPLETED') timestampUpdates.completedAt = now;
     if (status === 'CANCELLED') timestampUpdates.cancelledAt = now;
 
-    const { updated, freedTable } = await prisma.$transaction(async (tx) => {
-      const ord = await tx.order.update({
-        where: { id },
-        data: {
-          status,
-          processedById: req.user?.id || existing.processedById,
-          ...timestampUpdates,
-          statusHistory: {
-            create: {
-              fromStatus: existing.status,
-              toStatus: status,
-              changedById: req.user?.id || null,
-              note: note || `Status changed from ${existing.status} to ${status}`,
-            },
+    const { updated, freedTable, conflictOrder, idempotentOrder } = await prisma.$transaction(
+      async (tx) => {
+        const claim = await tx.order.updateMany({
+          where: { id, status: existing.status },
+          data: {
+            status,
+            processedById: req.user?.id || existing.processedById,
+            ...timestampUpdates,
           },
-        },
-        include: {
-          table: true,
-          items: { include: { extras: true } },
-          payments: true,
-          statusHistory: { orderBy: { createdAt: 'asc' } },
-        },
-      });
+        });
+
+        if (claim.count === 0) {
+          const latest = await tx.order.findUnique({
+            where: { id },
+            include: {
+              table: true,
+              items: { include: { extras: true } },
+              payments: true,
+              statusHistory: { orderBy: { createdAt: 'asc' } },
+            },
+          });
+          if (latest && latest.status === status) {
+            return { idempotentOrder: latest };
+          }
+          return { conflictOrder: latest };
+        }
+
+        await tx.orderStatusHistory.create({
+          data: {
+            orderId: id,
+            fromStatus: existing.status,
+            toStatus: status,
+            changedById: req.user?.id || null,
+            note: note || `Status changed from ${existing.status} to ${status}`,
+          },
+        });
+
+        const ord = await tx.order.findUnique({
+          where: { id },
+          include: {
+            table: true,
+            items: { include: { extras: true } },
+            payments: true,
+            statusHistory: { orderBy: { createdAt: 'asc' } },
+          },
+        });
 
       if (status === 'READY') {
-        await tx.notification.createMany({
-          data: [
-            {
-              restaurantId: ord.restaurantId,
-              targetRole: 'ADMIN',
-              title: `Order Ready: #${ord.orderNumber}`,
-              message: `${
-                ord.table ? `Table ${ord.table.tableNumber}` : ord.orderType
-              } order is ready for service!`,
-              type: 'ORDER_READY',
-              orderId: ord.id,
-            },
-            {
-              restaurantId: ord.restaurantId,
-              targetRole: 'CASHIER',
-              title: `Order Ready: #${ord.orderNumber}`,
-              message: `${
-                ord.table ? `Table ${ord.table.tableNumber}` : ord.orderType
-              } order is ready for billing/service!`,
-              type: 'ORDER_READY',
-              orderId: ord.id,
-            },
-          ],
+        const existingReadyNotifs = await tx.notification.findMany({
+          where: { orderId: ord.id, type: 'ORDER_READY' },
+          select: { targetRole: true },
         });
+        const notifiedRoles = new Set(existingReadyNotifs.map((n) => n.targetRole));
+        const toCreate = [];
+        if (!notifiedRoles.has('ADMIN')) {
+          toCreate.push({
+            restaurantId: ord.restaurantId,
+            targetRole: 'ADMIN',
+            title: `Order Ready: #${ord.orderNumber}`,
+            message: `${
+              ord.table ? `Table ${ord.table.tableNumber}` : ord.orderType
+            } order is ready for service!`,
+            type: 'ORDER_READY',
+            orderId: ord.id,
+          });
+        }
+        if (!notifiedRoles.has('CASHIER')) {
+          toCreate.push({
+            restaurantId: ord.restaurantId,
+            targetRole: 'CASHIER',
+            title: `Order Ready: #${ord.orderNumber}`,
+            message: `${
+              ord.table ? `Table ${ord.table.tableNumber}` : ord.orderType
+            } order is ready for billing/service!`,
+            type: 'ORDER_READY',
+            orderId: ord.id,
+          });
+        }
+        if (toCreate.length > 0) {
+          await tx.notification.createMany({ data: toCreate });
+        }
       }
 
       let tbl = null;
-      if (status === 'COMPLETED' && ord.tableId) {
-        const activeOrdersOnTable = await tx.order.count({
-          where: {
-            tableId: ord.tableId,
-            id: { not: ord.id },
-            status: { in: ['NEW', 'ACCEPTED', 'CONFIRMED', 'PREPARING', 'READY', 'SERVED'] },
-          },
-        });
-        if (activeOrdersOnTable === 0) {
-          tbl = await tx.restaurantTable.update({
-            where: { id: ord.tableId },
-            data: { status: 'AVAILABLE' },
-          });
-        }
+      if ((status === 'COMPLETED' || status === 'CANCELLED') && ord.tableId) {
+        tbl = await syncTableStatusAfterRelease(tx, ord.tableId, { excludeOrderId: ord.id });
       }
 
       return { updated: ord, freedTable: tbl };
     });
+
+    if (idempotentOrder) {
+      return res.json({
+        success: true,
+        message: `Order status is already ${status}`,
+        data: formatOrder(idempotentOrder),
+      });
+    }
+
+    if (conflictOrder) {
+      return res.status(409).json({
+        success: false,
+        message: `Order status changed concurrently to ${conflictOrder.status}. Please refresh and try again.`,
+        data: formatOrder(conflictOrder),
+      });
+    }
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
 
     if (freedTable) {
       emitTableEvent('table:updated', freedTable);
@@ -720,15 +984,21 @@ async function cancelOrder(req, res, next) {
       return res.status(404).json({ success: false, message: 'Order not found.' });
     }
 
-    if (existing.status === 'COMPLETED') {
+    if (existing.status === 'COMPLETED' || existing.paymentStatus === 'PAID') {
       return res.status(400).json({
         success: false,
-        message: 'Completed orders cannot be cancelled directly. Process a refund instead.',
+        message: 'Paid or completed orders cannot be cancelled directly. Process a Void / Refund instead.',
+      });
+    }
+    if (existing.status === 'CANCELLED') {
+      return res.status(400).json({
+        success: false,
+        message: 'Order is already cancelled.',
       });
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      return tx.order.update({
+    const { updated, freedTable } = await prisma.$transaction(async (tx) => {
+      const ord = await tx.order.update({
         where: { id },
         data: {
           status: 'CANCELLED',
@@ -751,7 +1021,37 @@ async function cancelOrder(req, res, next) {
           statusHistory: { orderBy: { createdAt: 'asc' } },
         },
       });
+
+      let tbl = null;
+      if (ord.tableId) {
+        tbl = await syncTableStatusAfterRelease(tx, ord.tableId, { excludeOrderId: ord.id });
+      }
+      return { updated: ord, freedTable: tbl };
     });
+
+    if (idempotentOrder) {
+      return res.json({
+        success: true,
+        message: `Order status is already ${status}`,
+        data: formatOrder(idempotentOrder),
+      });
+    }
+
+    if (conflictOrder) {
+      return res.status(409).json({
+        success: false,
+        message: `Order status changed concurrently to ${conflictOrder.status}. Please refresh and try again.`,
+        data: formatOrder(conflictOrder),
+      });
+    }
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    if (freedTable) {
+      emitTableEvent('table:updated', freedTable);
+    }
 
     const formatted = formatOrder(updated);
     emitOrderEvent('order:updated', formatted);
@@ -775,10 +1075,148 @@ async function cancelOrder(req, res, next) {
   }
 }
 
+async function voidOrRefundOrder(req, res, next) {
+  try {
+    const { id } = req.params;
+    const schema = z.object({
+      reason: z.string().trim().min(3, 'A void/refund reason of at least 3 characters is required'),
+    });
+
+    const { reason } = schema.parse(req.body);
+    const existing = await prisma.order.findUnique({
+      where: { id },
+      include: { payments: true, table: true },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    const paidPayments = (existing.payments || []).filter((p) => p.status === 'PAID');
+    if (existing.status === 'CANCELLED' && paidPayments.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Order is already voided/cancelled with no refundable payments.',
+      });
+    }
+
+    const now = new Date();
+    const { updated, freedTable, refundedTotal } = await prisma.$transaction(async (tx) => {
+      let totalRefunded = 0;
+
+      for (const p of paidPayments) {
+        const refundable = Math.max(0, Number(p.amount) - Number(p.refundAmount || 0));
+        if (refundable <= 0) continue;
+        totalRefunded += refundable;
+
+        await tx.payment.update({
+          where: { id: p.id },
+          data: {
+            status: 'REFUNDED',
+            refundStatus: 'REFUNDED',
+            refundAmount: Number(p.amount),
+            refundReason: reason,
+          },
+        });
+
+        await tx.paymentTransaction.create({
+          data: {
+            paymentId: p.id,
+            transactionType: 'REFUND',
+            provider: p.provider || p.paymentMethod,
+            externalReference: `VOID-${p.transactionRef}`,
+            amount: refundable,
+            status: 'SUCCESS',
+            rawPayload: JSON.stringify({
+              source: 'ORDER_VOID_REFUND',
+              refundedBy: req.user?.id || null,
+              reason,
+            }),
+          },
+        });
+      }
+
+      const nextPaymentStatus =
+        paidPayments.length > 0 || existing.paymentStatus === 'PAID'
+          ? 'REFUNDED'
+          : existing.paymentStatus;
+
+      const ord = await tx.order.update({
+        where: { id },
+        data: {
+          status: 'CANCELLED',
+          paymentStatus: nextPaymentStatus,
+          cancelReason: reason,
+          cancelledAt: existing.cancelledAt || now,
+          processedById: req.user?.id || existing.processedById,
+          statusHistory: {
+            create: {
+              fromStatus: existing.status,
+              toStatus: 'CANCELLED',
+              changedById: req.user?.id || null,
+              note: `Voided / Refunded ($${totalRefunded.toFixed(2)}): ${reason}`,
+            },
+          },
+        },
+        include: {
+          table: true,
+          items: { include: { extras: true } },
+          payments: true,
+          statusHistory: { orderBy: { createdAt: 'asc' } },
+        },
+      });
+
+      let tbl = null;
+      if (ord.tableId) {
+        tbl = await syncTableStatusAfterRelease(tx, ord.tableId, { excludeOrderId: ord.id });
+      }
+
+      return {
+        updated: ord,
+        freedTable: tbl,
+        refundedTotal: Number(totalRefunded.toFixed(2)),
+      };
+    });
+
+    if (freedTable) {
+      emitTableEvent('table:updated', freedTable);
+    }
+
+    const formatted = formatOrder(updated);
+    emitOrderEvent('order:updated', formatted);
+
+    await logAudit({
+      userId: req.user?.id,
+      action: 'VOID_REFUND_ORDER',
+      entityType: 'Order',
+      entityId: updated.id,
+      details: {
+        orderNumber: updated.orderNumber,
+        previousStatus: existing.status,
+        previousPaymentStatus: existing.paymentStatus,
+        refundedTotal,
+        reason,
+      },
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      success: true,
+      message:
+        refundedTotal > 0
+          ? `Order voided and $${refundedTotal.toFixed(2)} refunded`
+          : 'Order voided successfully',
+      data: formatted,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function getMyOrders(req, res, next) {
   try {
     const orders = await prisma.order.findMany({
-      where: { userId: req.user.id },
+      where: { userId: req.user.id, isDemo: false },
       include: {
         table: true,
         items: { include: { extras: true } },
@@ -798,7 +1236,9 @@ async function applyOrderDiscount(req, res, next) {
   try {
     const { id } = req.params;
     const schema = z.object({
-      discountAmount: z.coerce.number().min(0, 'Discount cannot be negative'),
+      discountType: z.enum(['PERCENT', 'FIXED']).optional(),
+      discountValue: z.coerce.number().min(0, 'Discount cannot be negative').optional(),
+      discountAmount: z.coerce.number().min(0, 'Discount cannot be negative').optional(),
       discountReason: z.string().max(200).optional().nullable(),
     });
     const parsed = schema.parse(req.body);
@@ -813,23 +1253,50 @@ async function applyOrderDiscount(req, res, next) {
         message: 'Cannot modify discount on an order that has already been paid.',
       });
     }
+    if (existing.status === 'CANCELLED') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot apply a discount to a cancelled or voided order.',
+      });
+    }
 
     const subtotal = Number(existing.subtotal);
-    const maxDiscount = subtotal + Number(existing.taxAmount) + Number(existing.serviceChargeAmount);
-    const discountAmount = Math.min(Number(parsed.discountAmount), maxDiscount);
-    const totalAmount = Number(
-      Math.max(
-        0,
-        subtotal - discountAmount + Number(existing.taxAmount) + Number(existing.serviceChargeAmount)
-      ).toFixed(2)
-    );
+    const taxAmount = Number(existing.taxAmount);
+    const serviceChargeAmount = Number(existing.serviceChargeAmount);
+    const grossTotal = Number((subtotal + taxAmount + serviceChargeAmount).toFixed(2));
+
+    let computedDiscount = 0;
+    let defaultReason = 'Authorized staff discount';
+
+    if (parsed.discountType === 'PERCENT') {
+      const pct = Number(parsed.discountValue ?? parsed.discountAmount ?? 0);
+      if (pct > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'Percentage discount cannot exceed 100%.',
+        });
+      }
+      computedDiscount = Number(((grossTotal * pct) / 100).toFixed(2));
+      defaultReason = `${pct}% discount ($${computedDiscount.toFixed(2)})`;
+    } else {
+      const fixed = Number(parsed.discountValue ?? parsed.discountAmount ?? 0);
+      computedDiscount = Number(Math.min(fixed, grossTotal).toFixed(2));
+      defaultReason = `$${computedDiscount.toFixed(2)} fixed discount`;
+    }
+
+    const discountAmount = Math.min(computedDiscount, grossTotal);
+    const totalAmount = Number(Math.max(0, grossTotal - discountAmount).toFixed(2));
+    const exchangeRateKhr = existing.exchangeRateKhr || RESTAURANT_CONFIG.KHR_PER_USD;
+    const totalAmountKhr = usdToKhr(totalAmount, exchangeRateKhr);
 
     const updated = await prisma.order.update({
       where: { id },
       data: {
         discountAmount,
-        discountReason: parsed.discountReason?.trim() || 'Authorized staff discount',
+        discountReason: parsed.discountReason?.trim() || defaultReason,
         totalAmount,
+        exchangeRateKhr,
+        totalAmountKhr,
       },
       include: {
         table: true,
@@ -847,7 +1314,12 @@ async function applyOrderDiscount(req, res, next) {
       action: 'APPLY_DISCOUNT',
       entityType: 'Order',
       entityId: updated.id,
-      details: { orderNumber: updated.orderNumber, discountAmount, reason: updated.discountReason },
+      details: {
+        orderNumber: updated.orderNumber,
+        discountType: parsed.discountType || 'FIXED',
+        discountAmount,
+        reason: updated.discountReason,
+      },
       ipAddress: req.ip,
     });
 
@@ -867,8 +1339,10 @@ module.exports = {
   getOrderById,
   trackOrderByReference,
   getCustomerOrderHistory,
+  claimGuestOrders,
   getMyOrders,
   updateOrderStatus,
   applyOrderDiscount,
   cancelOrder,
+  voidOrRefundOrder,
 };

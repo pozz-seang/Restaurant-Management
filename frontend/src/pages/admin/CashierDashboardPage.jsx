@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CreditCard,
   Printer,
@@ -10,11 +10,20 @@ import {
   Receipt,
   X,
   UserCheck,
+  DollarSign,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { useToast } from '../../context/ToastContext';
 import ReceiptModal from '../../components/ReceiptModal';
+import {
+  getPhnomPenhTodayDateStr,
+  getPhnomPenhDateKey,
+  formatPhnomPenhDateTime,
+  formatReservationSlot,
+} from '../../utils/datetime';
+import { getOrderOriginMeta } from '../../utils/orderOrigin';
+import { RESTAURANT_CONFIG, formatUsdKhr, formatExchangeRateNote } from '../../config/restaurantConfig';
 
 export default function CashierDashboardPage() {
   const toast = useToast();
@@ -27,14 +36,62 @@ export default function CashierDashboardPage() {
   const [activeTab, setActiveTab] = useState('BILLING'); // BILLING | TABLES | RESERVATIONS | HISTORY
 
   const [billingOrder, setBillingOrder] = useState(null);
-  const [discountAmount, setDiscountAmount] = useState('0');
+  const [discountType, setDiscountType] = useState('PERCENT'); // PERCENT | FIXED
+  const [discountInput, setDiscountInput] = useState('0');
   const [discountReason, setDiscountReason] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [paymentNotes, setPaymentNotes] = useState('');
   const [completeOnPay, setCompleteOnPay] = useState(true);
   const [processing, setProcessing] = useState(false);
+  const [paymentIdempotencyKey, setPaymentIdempotencyKey] = useState('');
+  const processingRef = useRef(false);
 
   const [receiptOrder, setReceiptOrder] = useState(null);
+
+  const computeBillingPreview = (order, type, rawValue) => {
+    if (!order) {
+      return {
+        subtotal: 0,
+        taxAndService: 0,
+        grossTotal: 0,
+        discountUsd: 0,
+        netPayable: 0,
+        amountPaid: 0,
+        remainingBalance: 0,
+        clampedValue: 0,
+      };
+    }
+    const subtotal = Number(order.subtotal || 0);
+    const taxAndService = Number(
+      (Number(order.taxAmount || 0) + Number(order.serviceChargeAmount || 0)).toFixed(2)
+    );
+    const grossTotal = Number((subtotal + taxAndService).toFixed(2));
+    const parsedNum = Math.max(0, Number(rawValue) || 0);
+
+    let clampedValue = parsedNum;
+    let discountUsd = 0;
+    if (type === 'PERCENT') {
+      clampedValue = Math.min(100, parsedNum);
+      discountUsd = Number(((grossTotal * clampedValue) / 100).toFixed(2));
+    } else {
+      clampedValue = Math.min(grossTotal, parsedNum);
+      discountUsd = Number(clampedValue.toFixed(2));
+    }
+
+    const netPayable = Number(Math.max(0, grossTotal - discountUsd).toFixed(2));
+    const amountPaid = Number(order.amountPaid || 0);
+    const remainingBalance = Number(Math.max(0, netPayable - amountPaid).toFixed(2));
+    return {
+      subtotal,
+      taxAndService,
+      grossTotal,
+      discountUsd,
+      netPayable,
+      amountPaid,
+      remainingBalance,
+      clampedValue,
+    };
+  };
 
   const fetchCashierData = useCallback(async () => {
     setLoading(true);
@@ -79,21 +136,38 @@ export default function CashierDashboardPage() {
   }, [fetchCashierData]);
 
   const openBillModal = (order) => {
+    const existingDiscount = Number(order.discountAmount || 0);
     setBillingOrder(order);
-    setDiscountAmount(String(order.discountAmount || 0));
+    if (existingDiscount > 0) {
+      setDiscountType('FIXED');
+      setDiscountInput(String(existingDiscount));
+    } else {
+      setDiscountType('PERCENT');
+      setDiscountInput('0');
+    }
     setDiscountReason(order.discountReason || '');
     setPaymentMethod('CASH');
     setPaymentNotes('');
     setCompleteOnPay(true);
+    setPaymentIdempotencyKey(`PAY-${order.id}-${Date.now()}`);
+    processingRef.current = false;
   };
 
   const handleApplyDiscount = async () => {
-    if (!billingOrder) return;
+    if (!billingOrder || processingRef.current) return;
+    const preview = computeBillingPreview(billingOrder, discountType, discountInput);
+    processingRef.current = true;
     setProcessing(true);
     try {
       const res = await api.put(`/orders/${billingOrder.id}/discount`, {
-        discountAmount: Number(discountAmount) || 0,
-        discountReason: discountReason.trim() || 'Cashier discount',
+        discountType,
+        discountValue: preview.clampedValue,
+        discountAmount: preview.discountUsd,
+        discountReason:
+          discountReason.trim() ||
+          (discountType === 'PERCENT'
+            ? `${preview.clampedValue}% Cashier discount`
+            : `$${preview.discountUsd.toFixed(2)} Cashier discount`),
       });
       setBillingOrder(res.data.data);
       toast.success('Discount applied to bill');
@@ -101,30 +175,59 @@ export default function CashierDashboardPage() {
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not apply discount');
     } finally {
+      processingRef.current = false;
       setProcessing(false);
     }
   };
 
   const handleRecordPayment = async (e) => {
     e.preventDefault();
-    if (!billingOrder) return;
+    if (!billingOrder || processingRef.current) return;
+    processingRef.current = true;
     setProcessing(true);
     try {
+      let currentOrder = billingOrder;
+      const preview = computeBillingPreview(billingOrder, discountType, discountInput);
+
+      // Sync any unapplied discount edit automatically so backend matches UI preview
+      if (Math.abs(preview.discountUsd - Number(billingOrder.discountAmount || 0)) > 0.009) {
+        const discRes = await api.put(`/orders/${billingOrder.id}/discount`, {
+          discountType,
+          discountValue: preview.clampedValue,
+          discountAmount: preview.discountUsd,
+          discountReason:
+            discountReason.trim() ||
+            (discountType === 'PERCENT'
+              ? `${preview.clampedValue}% Cashier discount`
+              : `$${preview.discountUsd.toFixed(2)} Cashier discount`),
+        });
+        currentOrder = discRes.data.data;
+        setBillingOrder(currentOrder);
+      }
+
+      const amountToCollect =
+        currentOrder.remainingBalance !== undefined
+          ? Number(currentOrder.remainingBalance)
+          : preview.remainingBalance;
+
       await api.post('/payments', {
-        orderId: billingOrder.id,
+        orderId: currentOrder.id,
         paymentMethod,
+        amount: amountToCollect > 0 ? amountToCollect : Number(currentOrder.totalAmount),
         confirmImmediately: ['CASH', 'COUNTER', 'MANUAL', 'CARD', 'KHQR'].includes(paymentMethod),
         completeOrder: completeOnPay,
+        idempotencyKey: paymentIdempotencyKey || `PAY-${currentOrder.id}-${Date.now()}`,
         notes: paymentNotes.trim() || null,
       });
-      toast.success(`Payment recorded for ${billingOrder.orderNumber}`);
-      const refreshed = await api.get(`/orders/${billingOrder.id}`);
+      toast.success(`Payment recorded for ${currentOrder.orderNumber}`);
+      const refreshed = await api.get(`/orders/${currentOrder.id}`);
       setBillingOrder(null);
       setReceiptOrder(refreshed.data.data);
       fetchCashierData();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Payment recording failed');
     } finally {
+      processingRef.current = false;
       setProcessing(false);
     }
   };
@@ -142,10 +245,11 @@ export default function CashierDashboardPage() {
   const openOrders = orders.filter(
     (o) => o.status !== 'CANCELLED' && (o.paymentStatus !== 'PAID' || o.status !== 'COMPLETED')
   );
-  const todayReservations = reservations.filter((r) => {
-    const today = new Date().toISOString().slice(0, 10);
-    return new Date(r.reservationTime).toISOString().slice(0, 10) === today;
-  });
+  const todayKey = getPhnomPenhTodayDateStr();
+  const todayReservations = reservations.filter(
+    (r) => getPhnomPenhDateKey(r.reservationTime) === todayKey
+  );
+  const billingPreview = computeBillingPreview(billingOrder, discountType, discountInput);
 
   return (
     <div className="space-y-6">
@@ -208,85 +312,103 @@ export default function CashierDashboardPage() {
               All orders are settled and paid!
             </div>
           ) : (
-            openOrders.map((ord) => (
-              <div
-                key={ord.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 shadow-2xs space-y-4"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-sm font-extrabold text-[#164B3B] dark:text-[#DFC180]">
-                        {ord.orderNumber}
-                      </span>
-                      <p className="text-xs font-bold text-slate-500">
-                        {ord.orderType === 'DINE_IN'
-                          ? `Table ${ord.table?.tableNumber || '-'}`
-                          : ord.orderType}{' '}
-                        · {ord.customerName || 'Guest'}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                          ord.paymentStatus === 'PAID'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {ord.paymentStatus}
-                      </span>
-                      <p className="mt-1 text-[10px] font-bold text-slate-400">{ord.status}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 space-y-1 border-t border-slate-100 dark:border-[#27352E] pt-3 text-xs">
-                    {(ord.items || []).slice(0, 4).map((i) => (
-                      <div key={i.id} className="flex justify-between">
-                        <span className="truncate pr-2">
-                          {i.quantity}x {i.itemName}
-                        </span>
-                        <span className="font-bold">${Number(i.totalPrice).toFixed(2)}</span>
+            openOrders.map((ord) => {
+              const originMeta = getOrderOriginMeta(ord);
+              return (
+                <div
+                  key={ord.id}
+                  className="flex flex-col justify-between rounded-2xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 shadow-2xs space-y-4"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-extrabold text-[#164B3B] dark:text-[#DFC180]">
+                            {ord.orderNumber}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${originMeta.className}`}
+                          >
+                            {originMeta.label}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs font-bold text-slate-500 dark:text-slate-400">
+                          {ord.orderType === 'DINE_IN'
+                            ? `Table ${ord.table?.tableNumber || '-'}`
+                            : ord.orderType}{' '}
+                          · {ord.customerName || 'Guest'}
+                        </p>
                       </div>
-                    ))}
-                    {ord.items?.length > 4 && (
-                      <p className="text-[11px] text-slate-400">
-                        +{ord.items.length - 4} more item(s)
-                      </p>
-                    )}
-                  </div>
-                </div>
+                      <div className="text-right">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                            ord.paymentStatus === 'PAID'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : ord.paymentStatus === 'PARTIAL'
+                              ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                          }`}
+                        >
+                          {ord.paymentStatus}
+                        </span>
+                        <p className="mt-1 text-[10px] font-bold text-slate-400">{ord.status}</p>
+                      </div>
+                    </div>
 
-                <div className="space-y-2 border-t border-slate-100 dark:border-[#27352E] pt-3">
-                  <div className="flex items-center justify-between text-sm font-extrabold">
-                    <span>Total Due</span>
-                    <span className="text-[#164B3B] dark:text-[#DFC180]">
-                      ${Number(ord.totalAmount).toFixed(2)}
-                    </span>
+                    <div className="mt-3 space-y-1 border-t border-slate-100 dark:border-[#27352E] pt-3 text-xs">
+                      {(ord.items || []).slice(0, 4).map((i) => (
+                        <div key={i.id} className="flex justify-between">
+                          <span className="truncate pr-2">
+                            {i.quantity}x {i.itemName}
+                          </span>
+                          <span className="font-bold">${Number(i.totalPrice).toFixed(2)}</span>
+                        </div>
+                      ))}
+                      {ord.items?.length > 4 && (
+                        <p className="text-[11px] text-slate-400">
+                          +{ord.items.length - 4} more item(s)
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    {ord.paymentStatus !== 'PAID' && (
+
+                  <div className="space-y-2 border-t border-slate-100 dark:border-[#27352E] pt-3">
+                    <div className="flex items-center justify-between text-sm font-extrabold">
+                      <span>Remaining Due</span>
+                      <span className="text-[#164B3B] dark:text-[#DFC180]">
+                        {formatUsdKhr(
+                          ord.remainingBalance !== undefined
+                            ? ord.remainingBalance
+                            : ord.totalAmount,
+                          '$',
+                          ord.exchangeRateKhr || RESTAURANT_CONFIG.KHR_PER_USD
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      {ord.paymentStatus !== 'PAID' && (
+                        <button
+                          type="button"
+                          onClick={() => openBillModal(ord)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#164B3B] py-2.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+                        >
+                          <CreditCard className="h-3.5 w-3.5 text-[#C9A45C]" />
+                          <span>Bill & Pay</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => openBillModal(ord)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#164B3B] py-2.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+                        onClick={() => setReceiptOrder(ord)}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-[#27352E] px-3 py-2.5 text-xs font-bold"
                       >
-                        <CreditCard className="h-3.5 w-3.5 text-[#C9A45C]" />
-                        <span>Bill & Pay</span>
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>Receipt</span>
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setReceiptOrder(ord)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-[#27352E] px-3 py-2.5 text-xs font-bold"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      <span>Receipt</span>
-                    </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -350,12 +472,9 @@ export default function CashierDashboardPage() {
                     {r.reservationNumber} · {r.status}
                   </p>
                   <p className="font-extrabold text-sm">{r.customerName}</p>
-                  <p className="text-slate-500">
+                  <p className="text-slate-500 dark:text-slate-400">
                     Table {r.table?.tableNumber} · {r.guestCount} guests ·{' '}
-                    {new Date(r.reservationTime).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatReservationSlot(r.reservationTime, r.durationMinutes, r.endTime)}
                   </p>
                 </div>
                 {r.status === 'CONFIRMED' && (
@@ -400,8 +519,8 @@ export default function CashierDashboardPage() {
                         {p.status}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-500">
-                      {new Date(p.paidAt || p.createdAt).toLocaleString()}
+                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400">
+                      {formatPhnomPenhDateTime(p.paidAt || p.createdAt)} (UTC+7)
                     </td>
                   </tr>
                 ))}
@@ -414,9 +533,9 @@ export default function CashierDashboardPage() {
       {/* Billing & Payment Modal */}
       {billingOrder && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#202824]/65 p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-[#202824]/70 p-4 backdrop-blur-sm animate-backdrop-in"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setBillingOrder(null);
+            if (e.target === e.currentTarget && !processing) setBillingOrder(null);
           }}
         >
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl border-t-4 border-[#C9A45C] space-y-5 animate-modal-in max-h-[90vh] overflow-y-auto">
@@ -425,66 +544,157 @@ export default function CashierDashboardPage() {
                 <h2 className="text-lg font-extrabold text-[#164B3B] dark:text-[#DFC180]">
                   Settle Bill — {billingOrder.orderNumber}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {billingOrder.table ? `Table ${billingOrder.table.tableNumber}` : billingOrder.orderType}{' '}
                   · {billingOrder.customerName}
                 </p>
               </div>
-              <button type="button" onClick={() => setBillingOrder(null)} className="text-slate-400">
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => setBillingOrder(null)}
+                className="text-slate-400 hover:text-slate-600 disabled:opacity-40"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Discount Box */}
-            <div className="rounded-2xl bg-[#F8F5EE] dark:bg-[#111714] p-4 space-y-3">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180]">
-                <Percent className="h-3.5 w-3.5 text-[#C9A45C]" />
-                <span>Authorized Discount (USD)</span>
+            <div className="rounded-2xl bg-[#F8F5EE] dark:bg-[#111714] p-4 space-y-3 border border-[#C9A45C]/25">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180]">
+                  {discountType === 'PERCENT' ? (
+                    <Percent className="h-3.5 w-3.5 text-[#C9A45C]" />
+                  ) : (
+                    <DollarSign className="h-3.5 w-3.5 text-[#C9A45C]" />
+                  )}
+                  <span>
+                    {discountType === 'PERCENT'
+                      ? 'Authorized Discount (% of Bill, 0–100%)'
+                      : 'Authorized Fixed Discount (USD)'}
+                  </span>
+                </div>
+                <div className="inline-flex rounded-lg border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDiscountType('PERCENT');
+                      setDiscountInput('0');
+                    }}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      discountType === 'PERCENT'
+                        ? 'bg-[#164B3B] text-[#F8F5EE]'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    % Percent
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDiscountType('FIXED');
+                      setDiscountInput(String(billingPreview.discountUsd || 0));
+                    }}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      discountType === 'FIXED'
+                        ? 'bg-[#164B3B] text-[#F8F5EE]'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    $ Fixed USD
+                  </button>
+                </div>
               </div>
+
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <input
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  value={discountAmount}
-                  onChange={(e) => setDiscountAmount(e.target.value)}
-                  placeholder="Amount $"
-                  className="rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#18211D] px-3 py-2 text-xs font-bold"
-                />
+                <div className="relative">
+                  <input
+                    type="number"
+                    aria-label="Discount value"
+                    step={discountType === 'PERCENT' ? '1' : '0.01'}
+                    min={0}
+                    max={discountType === 'PERCENT' ? 100 : billingPreview.grossTotal}
+                    value={discountInput}
+                    onChange={(e) => setDiscountInput(e.target.value)}
+                    placeholder={discountType === 'PERCENT' ? '0 - 100%' : 'Amount $'}
+                    className="w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] text-slate-900 dark:text-[#F8F5EE] px-3 py-2 pr-7 text-xs font-bold"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-extrabold text-[#C9A45C]">
+                    {discountType === 'PERCENT' ? '%' : '$'}
+                  </span>
+                </div>
                 <input
                   type="text"
                   value={discountReason}
                   onChange={(e) => setDiscountReason(e.target.value)}
-                  placeholder="Reason (e.g. VIP 10%)"
-                  className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#18211D] px-3 py-2 text-xs"
+                  placeholder={
+                    discountType === 'PERCENT'
+                      ? 'Reason (e.g. VIP 10% off)'
+                      : 'Reason (e.g. $5.00 voucher)'
+                  }
+                  className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] text-slate-900 dark:text-[#F8F5EE] px-3 py-2 text-xs"
                 />
               </div>
-              <button
-                type="button"
-                disabled={processing}
-                onClick={handleApplyDiscount}
-                className="rounded-xl border border-[#164B3B] px-3.5 py-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] hover:bg-[#164B3B] hover:text-white transition"
-              >
-                Update Bill with Discount
-              </button>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Live Discount Preview: -${billingPreview.discountUsd.toFixed(2)}
+                </span>
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={handleApplyDiscount}
+                  className="rounded-xl border border-[#164B3B] dark:border-[#C9A45C] px-3.5 py-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] hover:bg-[#164B3B] hover:text-white transition disabled:opacity-50"
+                >
+                  Save Discount
+                </button>
+              </div>
             </div>
 
             {/* Totals Summary */}
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between">
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>Subtotal</span>
-                <span className="font-bold">${Number(billingOrder.subtotal).toFixed(2)}</span>
+                <span className="font-bold">${billingPreview.subtotal.toFixed(2)}</span>
               </div>
-              {Number(billingOrder.discountAmount || 0) > 0 && (
-                <div className="flex justify-between text-emerald-700 font-bold">
-                  <span>Discount</span>
-                  <span>-${Number(billingOrder.discountAmount).toFixed(2)}</span>
+              {billingPreview.taxAndService > 0 && (
+                <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                  <span>Tax & Service Charge</span>
+                  <span className="font-bold">${billingPreview.taxAndService.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                <span>Order Total (Before Discount)</span>
+                <span className="font-bold">${billingPreview.grossTotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
+                <span>
+                  Discount{' '}
+                  {discountType === 'PERCENT' && Number(discountInput) > 0
+                    ? `(${billingPreview.clampedValue}%)`
+                    : ''}
+                </span>
+                <span>-${billingPreview.discountUsd.toFixed(2)}</span>
+              </div>
+              {billingPreview.amountPaid > 0 && (
+                <div className="flex justify-between text-sky-700 dark:text-sky-300 font-bold">
+                  <span>Amount Already Paid</span>
+                  <span>-${billingPreview.amountPaid.toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-slate-200 dark:border-[#27352E] pt-2 text-base font-extrabold text-[#164B3B] dark:text-[#DFC180]">
-                <span>Net Payable</span>
-                <span>${Number(billingOrder.totalAmount).toFixed(2)}</span>
+                <span>Net Payable (Remaining Balance)</span>
+                <span className="text-right">
+                  {formatUsdKhr(
+                    billingPreview.remainingBalance,
+                    '$',
+                    billingOrder?.exchangeRateKhr || RESTAURANT_CONFIG.KHR_PER_USD
+                  )}
+                </span>
               </div>
+              <p className="text-[10px] text-slate-500 text-right">
+                {formatExchangeRateNote(billingOrder?.exchangeRateKhr || RESTAURANT_CONFIG.KHR_PER_USD)}
+              </p>
             </div>
 
             {/* Payment Form */}
@@ -505,7 +715,7 @@ export default function CashierDashboardPage() {
                       className={`rounded-xl border-2 py-2 text-xs font-extrabold transition ${
                         paymentMethod === m.id
                           ? 'border-[#164B3B] bg-[#164B3B] text-[#F8F5EE]'
-                          : 'border-slate-200 dark:border-[#27352E]'
+                          : 'border-slate-200 dark:border-[#27352E] text-slate-700 dark:text-slate-200'
                       }`}
                     >
                       {m.label}
@@ -521,7 +731,7 @@ export default function CashierDashboardPage() {
                   value={paymentNotes}
                   onChange={(e) => setPaymentNotes(e.target.value)}
                   placeholder="Optional receipt or KHQR ref..."
-                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] text-slate-900 dark:text-[#F8F5EE] px-3 py-2 text-xs"
                 />
               </div>
 
@@ -537,13 +747,13 @@ export default function CashierDashboardPage() {
               <button
                 type="submit"
                 disabled={processing}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#164B3B] py-3 text-sm font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#164B3B] py-3 text-sm font-extrabold text-[#F8F5EE] hover:bg-[#0F352A] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <CheckCircle2 className="h-4 w-4 text-[#C9A45C]" />
                 <span>
                   {processing
-                    ? 'Recording Payment...'
-                    : `Record ${paymentMethod} Payment ($${Number(billingOrder.totalAmount).toFixed(2)})`}
+                    ? 'Processing Payment...'
+                    : `Record ${paymentMethod} Payment ($${billingPreview.remainingBalance.toFixed(2)})`}
                 </span>
               </button>
             </form>

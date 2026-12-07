@@ -19,10 +19,13 @@ import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import KhmerSectionHeader from '../../components/KhmerSectionHeader';
 import { PLACEHOLDER_ASSETS, RESTAURANT_BRAND } from '../../config/assets';
+import { OPENING_HOURS_EN, OPENING_HOURS_KM } from '../../config/restaurantConfig';
+import { generateBookingSlots } from '../../utils/validation';
+import { getPhnomPenhTodayDateStr } from '../../utils/datetime';
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, bookingSelection, updateBookingSelection } = useCart();
   const toast = useToast();
 
   const [restaurant, setRestaurant] = useState(null);
@@ -31,10 +34,14 @@ export default function HomePage() {
   const [tablesSummary, setTablesSummary] = useState({ total: 0, available: 0 });
   const [loading, setLoading] = useState(true);
 
-  const [quickBook, setQuickBook] = useState({
-    date: new Date(Date.now() + 3600000).toISOString().slice(0, 10),
-    time: '18:30',
-    guests: 4,
+  const quickBook = {
+    date: bookingSelection.date,
+    time: bookingSelection.time,
+    guests: bookingSelection.guestCount,
+  };
+  const quickSlots = generateBookingSlots({
+    date: quickBook.date,
+    durationMinutes: bookingSelection.durationMinutes,
   });
 
   useEffect(() => {
@@ -89,51 +96,85 @@ export default function HomePage() {
     <div className="space-y-14 pb-12">
       {/* Hero Section */}
       <section className="khmer-lattice-bg relative overflow-hidden border-b-4 border-[#C9A45C]">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
-          <div className="lg:col-span-7 space-y-5 text-[#F8F5EE]">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#C9A45C]/50 bg-[#0F352A]/80 px-3.5 py-1.5 text-xs font-bold text-[#DFC180]">
-              <Sparkles className="h-3.5 w-3.5 text-[#C9A45C]" />
-              <span className="font-khmer-body">
-                សូមស្វាគមន៍មកកាន់ {RESTAURANT_BRAND.khmerName} · Modern Khmer Hospitality
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-6 sm:gap-8 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-12 lg:py-16">
+          <div className="lg:col-span-7 space-y-4 sm:space-y-5 text-[#F8F5EE]">
+            {/* [UI-1] Enlarged bilingual hero tagline badge */}
+            <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-[#C9A45C]/55 bg-[#0F352A]/85 px-4 py-1.5 text-sm sm:text-[15px] font-bold text-[#DFC180] shadow-xs">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#C9A45C]" />
+              <span>
+                <span lang="km">សូមស្វាគមន៍មកកាន់ {RESTAURANT_BRAND.khmerName}</span> · Modern Khmer Hospitality
               </span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">
-              Authentic Cambodian Cuisine,{' '}
-              <span className="text-[#C9A45C]">Crafted with Heritage</span>
-            </h1>
+            {/* [UI-3] Bilingual Hero Headline & Sub-copy (TODO: Native Khmer speaker review) */}
+            <div className="space-y-1.5">
+              <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">
+                Authentic Cambodian Cuisine,{' '}
+                <span className="text-[#C9A45C]">Crafted with Heritage</span>
+              </h1>
+              <p lang="km" className="text-base sm:text-lg font-bold text-[#DFC180]/95">
+                ម្ហូបខ្មែរពិតៗ ចម្អិនដោយមរតកវប្បធម៌ និងរសជាតិដើម
+              </p>
+            </div>
 
-            <p className="max-w-xl text-sm sm:text-base font-medium leading-relaxed text-[#F8F5EE]/85">
-              {restaurant?.description ||
-                'Savor traditional Samlor Machu, aromatic Fish Amok, and wok-seared Lok Lak prepared with fresh farm herbs and Kampot spices.'}
-            </p>
+            <div className="space-y-1">
+              <p className="max-w-xl text-sm sm:text-base font-medium leading-relaxed text-[#F8F5EE]/90">
+                {restaurant?.description ||
+                  'Savor traditional Samlor Machu, aromatic Fish Amok, and wok-seared Lok Lak prepared with fresh farm herbs and Kampot spices.'}
+              </p>
+              <p lang="km" className="max-w-xl text-xs sm:text-sm font-medium text-[#DFC180]/85">
+                រីករាយជាមួយសម្លម្ជូរគ្រឿង អាម៉ុកត្រី និងឡុកឡាក់សាច់គោ ជាមួយបន្លែស្រស់ៗ និងម្រេចកំពត។
+              </p>
+            </div>
 
+            {/* [UI-3] Bilingual Hero CTAs */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/menu"
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#C9A45C] px-6 py-3.5 text-sm font-extrabold text-[#164B3B] shadow-lg transition hover:bg-[#DFC180] active:scale-[0.98]"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#C9A45C] px-5 py-2.5 text-sm font-extrabold text-[#164B3B] shadow-lg transition hover:bg-[#DFC180] active:scale-[0.98]"
               >
-                <UtensilsCrossed className="h-4 w-4" />
-                <span>Explore Menu</span>
-                <ArrowRight className="h-4 w-4" />
+                <UtensilsCrossed className="h-4 w-4 shrink-0" />
+                <span className="flex flex-col items-start leading-tight">
+                  <span>Explore Menu</span>
+                  <span lang="km" className="text-[11px] font-bold text-[#164B3B]/90">
+                    ស្វែងរកមុខម្ហូប
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
               <Link
                 to="/reserve"
-                className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#C9A45C]/70 bg-[#0F352A]/70 px-6 py-3.5 text-sm font-extrabold text-[#F8F5EE] transition hover:bg-[#0F352A] active:scale-[0.98]"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border-2 border-[#C9A45C]/70 bg-[#0F352A]/75 px-5 py-2.5 text-sm font-extrabold text-[#F8F5EE] transition hover:bg-[#0F352A] active:scale-[0.98]"
               >
-                <Calendar className="h-4 w-4 text-[#C9A45C]" />
-                <span>Book Live Table</span>
+                <Calendar className="h-4 w-4 shrink-0 text-[#C9A45C]" />
+                <span className="flex flex-col items-start leading-tight">
+                  <span>Book Live Table</span>
+                  <span lang="km" className="text-[11px] font-bold text-[#DFC180]">
+                    កក់តុផ្ទាល់
+                  </span>
+                </span>
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-semibold text-[#F8F5EE]/80">
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-[#C9A45C]" />
-                {restaurant?.settings?.openingHours || 'Daily: 07:00 AM - 10:00 PM'}
+            {/* [UI-3] Bilingual Hours & Address from Central Config */}
+            <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-[#F8F5EE]/85 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+              <span className="inline-flex items-start gap-1.5">
+                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C9A45C]" />
+                <span>
+                  {OPENING_HOURS_EN} ·{' '}
+                  <span lang="km" className="text-[#DFC180]">
+                    {OPENING_HOURS_KM}
+                  </span>
+                </span>
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-[#C9A45C]" />
-                {restaurant?.address || 'Phnom Penh, Cambodia'}
+              <span className="inline-flex items-start gap-1.5">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C9A45C]" />
+                <span>
+                  {restaurant?.address || 'Phnom Penh, Cambodia'} ·{' '}
+                  <span lang="km" className="text-[#DFC180]">
+                    រាជធានីភ្នំពេញ
+                  </span>
+                </span>
               </span>
             </div>
           </div>
@@ -357,9 +398,9 @@ export default function HomePage() {
                   <input
                     type="date"
                     required
-                    min={new Date().toISOString().slice(0, 10)}
+                    min={getPhnomPenhTodayDateStr()}
                     value={quickBook.date}
-                    onChange={(e) => setQuickBook({ ...quickBook, date: e.target.value })}
+                    onChange={(e) => updateBookingSelection({ date: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-[#C9A45C]/40 bg-[#164B3B] px-3 py-2.5 text-xs font-bold text-white focus:border-[#C9A45C] focus:outline-none"
                   />
                 </div>
@@ -367,13 +408,19 @@ export default function HomePage() {
                   <label className="block text-[11px] font-bold uppercase text-[#DFC180]">
                     Arrival Time
                   </label>
-                  <input
-                    type="time"
+                  <select
                     required
                     value={quickBook.time}
-                    onChange={(e) => setQuickBook({ ...quickBook, time: e.target.value })}
+                    onChange={(e) => updateBookingSelection({ time: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-[#C9A45C]/40 bg-[#164B3B] px-3 py-2.5 text-xs font-bold text-white focus:border-[#C9A45C] focus:outline-none"
-                  />
+                  >
+                    {quickSlots.map((slot) => (
+                      <option key={slot.value} value={slot.value} disabled={slot.disabled}>
+                        {slot.label}
+                        {slot.disabled ? ' (Past)' : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-[#DFC180]">
@@ -388,7 +435,7 @@ export default function HomePage() {
                       required
                       value={quickBook.guests}
                       onChange={(e) =>
-                        setQuickBook({ ...quickBook, guests: Number(e.target.value) })
+                        updateBookingSelection({ guestCount: Number(e.target.value) || 2 })
                       }
                       className="w-full rounded-xl border border-[#C9A45C]/40 bg-[#164B3B] py-2.5 pl-8 pr-3 text-xs font-bold text-white focus:border-[#C9A45C] focus:outline-none"
                     />

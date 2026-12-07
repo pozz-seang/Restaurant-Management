@@ -160,10 +160,10 @@ export default function RestaurantSettingsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">
+          <h1 className="font-serif text-2xl font-bold text-[#164B3B] dark:text-[#F8F5EE]">
             Restaurant Settings & Access Control
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Configure restaurant profile, tax & service charges, ordering rules, and RBAC staff accounts.
           </p>
         </div>

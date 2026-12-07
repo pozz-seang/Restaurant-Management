@@ -1,16 +1,23 @@
 const PDFDocument = require('pdfkit');
 const { prisma } = require('../config/db');
+const {
+  TIMEZONE,
+  getPhnomPenhDateKey,
+  getPhnomPenhTodayRange,
+  getPhnomPenhRecentDateKeys,
+  buildPhnomPenhDateFilter,
+} = require('../utils/timezone');
 
 function buildDateFilter(startDate, endDate) {
-  if (!startDate && !endDate) return undefined;
-  const filter = {};
-  if (startDate) filter.gte = new Date(startDate);
-  if (endDate) {
-    const end = new Date(endDate);
-    end.setHours(23, 59, 59, 999);
-    filter.lte = end;
-  }
-  return filter;
+  return buildPhnomPenhDateFilter(startDate, endDate);
+}
+
+function deriveOrderOrigin(order) {
+  if (order.tableToken || order.qrCode) return 'QR_TABLE';
+  if (order.orderType === 'TAKEAWAY') return 'TAKEAWAY';
+  if (order.orderType === 'DELIVERY') return 'DELIVERY';
+  if (order.tableId) return 'WALK_IN';
+  return 'WALK_IN';
 }
 
 async function getDashboardStats(req, res, next) {
@@ -18,11 +25,9 @@ async function getDashboardStats(req, res, next) {
     const { startDate, endDate } = req.query;
     const createdAtFilter = buildDateFilter(startDate, endDate);
     const orderWhere = createdAtFilter ? { createdAt: createdAtFilter } : {};
+    const isCashier = req.user?.role === 'CASHIER';
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
+    const { dateKey: todayDateKey, start: todayStart, end: todayEnd } = getPhnomPenhTodayRange();
 
     const [
       allOrders,
@@ -44,10 +49,19 @@ async function getDashboardStats(req, res, next) {
           taxAmount: true,
           serviceChargeAmount: true,
           createdAt: true,
+          payments: {
+            select: {
+              status: true,
+              amount: true,
+              refundAmount: true,
+              paidAt: true,
+              createdAt: true,
+            },
+          },
         },
       }),
-      prisma.menuItem.count(),
-      prisma.category.count(),
+      isCashier ? Promise.resolve(0) : prisma.menuItem.count(),
+      isCashier ? Promise.resolve(0) : prisma.category.count(),
       prisma.restaurantTable.findMany(),
       prisma.order.findMany({
         where: orderWhere,
@@ -55,13 +69,15 @@ async function getDashboardStats(req, res, next) {
         orderBy: { createdAt: 'desc' },
         take: 8,
       }),
-      prisma.orderItem.findMany({
-        where: createdAtFilter ? { order: { createdAt: createdAtFilter } } : {},
-        include: {
-          menuItem: { include: { category: true } },
-          order: { select: { status: true } },
-        },
-      }),
+      isCashier
+        ? Promise.resolve([])
+        : prisma.orderItem.findMany({
+            where: createdAtFilter ? { order: { createdAt: createdAtFilter } } : {},
+            include: {
+              menuItem: { include: { category: true } },
+              order: { select: { status: true } },
+            },
+          }),
       prisma.reservation.count({
         where: {
           reservationTime: { gte: todayStart, lte: todayEnd },
@@ -76,12 +92,39 @@ async function getDashboardStats(req, res, next) {
       .filter((o) => o.paymentStatus === 'PAID')
       .reduce((sum, o) => sum + Number(o.totalAmount), 0);
 
-    const todayOrders = allOrders.filter((o) => new Date(o.createdAt) >= todayStart);
+    const todayOrders = allOrders.filter((o) => {
+      const created = new Date(o.createdAt);
+      return created >= todayStart && created <= todayEnd;
+    });
     const todayValidOrders = todayOrders.filter((o) => o.status !== 'CANCELLED');
-    const salesToday = todayValidOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
+    const billedToday = todayValidOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
 
-    const totalOrders = allOrders.length;
+    // Settled revenue today (Phnom Penh day): net payments paid today, with fallback for paid orders lacking payment rows
+    let salesToday = 0;
+    for (const o of allOrders) {
+      if (o.status === 'CANCELLED' && o.paymentStatus !== 'PARTIAL') continue;
+      const payments = o.payments || [];
+      if (payments.length > 0) {
+        for (const p of payments) {
+          if (!['PAID', 'REFUNDED'].includes(p.status)) continue;
+          const settledAt = new Date(p.paidAt || p.createdAt);
+          if (settledAt >= todayStart && settledAt <= todayEnd) {
+            const net = Math.max(0, Number(p.amount) - Number(p.refundAmount || 0));
+            salesToday += net;
+          }
+        }
+      } else if (o.paymentStatus === 'PAID') {
+        const created = new Date(o.createdAt);
+        if (created >= todayStart && created <= todayEnd) {
+          salesToday += Number(o.totalAmount);
+        }
+      }
+    }
+
     const ordersToday = todayOrders.length;
+    const unpaidOrdersCount = allOrders.filter(
+      (o) => o.status !== 'CANCELLED' && o.paymentStatus !== 'PAID'
+    ).length;
     const pendingOrders = allOrders.filter((o) =>
       ['NEW', 'ACCEPTED', 'CONFIRMED'].includes(o.status)
     ).length;
@@ -98,7 +141,7 @@ async function getDashboardStats(req, res, next) {
     const reservedTables = allTables.filter((t) => t.isActive && t.status === 'RESERVED').length;
     const enabledTables = allTables.filter((t) => t.isActive).length;
 
-    // Popular items calculation
+    // Popular items calculation (Admin / Super Admin)
     const itemStatsMap = {};
     for (const oi of orderItemsWithCategory) {
       if (oi.order?.status === 'CANCELLED') continue;
@@ -124,17 +167,14 @@ async function getDashboardStats(req, res, next) {
         revenue: Number(item.revenue.toFixed(2)),
       }));
 
-    // Daily chart series (last 7 days)
+    // Daily chart series (last 7 days in Asia/Phnom_Penh)
     const dailyMap = {};
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
+    for (const key of getPhnomPenhRecentDateKeys(7)) {
       dailyMap[key] = { date: key, sales: 0, orders: 0 };
     }
 
     for (const o of validOrders) {
-      const key = new Date(o.createdAt).toISOString().slice(0, 10);
+      const key = getPhnomPenhDateKey(o.createdAt);
       if (!dailyMap[key]) {
         dailyMap[key] = { date: key, sales: 0, orders: 0 };
       }
@@ -142,35 +182,51 @@ async function getDashboardStats(req, res, next) {
       dailyMap[key].orders += 1;
     }
 
+    const baseOperationalSummary = {
+      salesToday: Number(salesToday.toFixed(2)),
+      billedToday: Number(billedToday.toFixed(2)),
+      ordersToday,
+      unpaidOrdersCount,
+      pendingOrders,
+      preparingOrders,
+      pendingKitchenOrders,
+      readyOrders,
+      reservationsToday: reservationsTodayCount,
+      activeTables,
+      availableTables,
+      occupiedTables,
+      reservedTables,
+      enabledTables,
+      totalTables: allTables.length,
+    };
+
+    const summary = isCashier
+      ? baseOperationalSummary
+      : {
+          ...baseOperationalSummary,
+          totalSales: Number(totalSales.toFixed(2)),
+          paidSales: Number(paidSales.toFixed(2)),
+          totalOrders: allOrders.length,
+          completedOrders,
+          cancelledOrders,
+          totalMenuItems,
+          totalCategories,
+        };
+
     return res.json({
       success: true,
       data: {
-        summary: {
-          totalSales: Number(totalSales.toFixed(2)),
-          salesToday: Number(salesToday.toFixed(2)),
-          paidSales: Number(paidSales.toFixed(2)),
-          totalOrders,
-          ordersToday,
-          pendingOrders,
-          preparingOrders,
-          pendingKitchenOrders,
-          readyOrders,
-          completedOrders,
-          cancelledOrders,
-          reservationsToday: reservationsTodayCount,
-          totalMenuItems,
-          totalCategories,
-          activeTables,
-          availableTables,
-          occupiedTables,
-          reservedTables,
-          enabledTables,
-          totalTables: allTables.length,
-        },
-        salesChart: Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date)),
-        popularItems,
+        roleScope: req.user?.role || 'ADMIN',
+        timezone: TIMEZONE,
+        todayDate: todayDateKey,
+        summary,
+        salesChart: isCashier
+          ? []
+          : Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date)),
+        popularItems: isCashier ? [] : popularItems,
         recentOrders: recentOrdersRaw.map((o) => ({
           ...o,
+          orderOrigin: deriveOrderOrigin(o),
           subtotal: Number(o.subtotal),
           taxAmount: Number(o.taxAmount),
           serviceChargeAmount: Number(o.serviceChargeAmount),
@@ -209,20 +265,22 @@ async function getSalesReport(req, res, next) {
     const totalTax = validOrders.reduce((s, o) => s + Number(o.taxAmount), 0);
     const totalServiceCharge = validOrders.reduce((s, o) => s + Number(o.serviceChargeAmount), 0);
 
-    // Group by period (daily, weekly, monthly, annual)
+    // Group by period (daily, weekly, monthly, annual) in Asia/Phnom_Penh
     const seriesMap = {};
     for (const o of validOrders) {
-      const dt = new Date(o.createdAt);
-      let bucketKey = dt.toISOString().slice(0, 10);
+      const dateKey = getPhnomPenhDateKey(o.createdAt);
+      const year = dateKey.slice(0, 4);
+      let bucketKey = dateKey;
       if (period === 'monthly') {
-        bucketKey = dt.toISOString().slice(0, 7);
+        bucketKey = dateKey.slice(0, 7);
       } else if (period === 'annual') {
-        bucketKey = String(dt.getFullYear());
+        bucketKey = year;
       } else if (period === 'weekly') {
-        const firstDayOfYear = new Date(dt.getFullYear(), 0, 1);
+        const dt = new Date(`${dateKey}T12:00:00.000+07:00`);
+        const firstDayOfYear = new Date(`${year}-01-01T12:00:00.000+07:00`);
         const pastDaysOfYear = (dt - firstDayOfYear) / 86400000;
-        const weekNum = Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7);
-        bucketKey = `${dt.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+        const weekNum = Math.ceil((pastDaysOfYear + firstDayOfYear.getUTCDay() + 1) / 7);
+        bucketKey = `${year}-W${String(weekNum).padStart(2, '0')}`;
       }
 
       if (!seriesMap[bucketKey]) {

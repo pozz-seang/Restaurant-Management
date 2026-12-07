@@ -171,8 +171,8 @@ export default function StaffManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-slate-900">Staff Management</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-serif text-2xl font-bold text-[#164B3B] dark:text-[#F8F5EE]">Staff Management</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Create staff accounts, assign Admin or Kitchen roles, activate/deactivate access, and reset passwords.
           </p>
         </div>
@@ -317,14 +317,14 @@ export default function StaffManagementPage() {
       {/* Create / Edit Staff Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 !mt-0 flex items-end sm:items-center justify-center bg-[#202824]/65 p-0 sm:p-4 backdrop-blur-sm animate-backdrop-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl max-h-[80vh] overflow-y-auto animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl border-t-4 border-[#C9A45C] max-h-[80vh] overflow-y-auto animate-sheet-up">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">
                 {editingUser ? `Edit ${editingUser.fullName}` : 'Create Staff Account'}
               </h2>
               <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400">
@@ -429,14 +429,14 @@ export default function StaffManagementPage() {
       {/* Reset Password Modal */}
       {resetTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 !mt-0 flex items-end sm:items-center justify-center bg-[#202824]/65 p-0 sm:p-4 backdrop-blur-sm animate-backdrop-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setResetTarget(null);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-sheet-up">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="font-serif text-lg font-bold text-slate-900">Reset Password</h2>
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl border-t-4 border-[#C9A45C] animate-sheet-up">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27352E] pb-3">
+              <h2 className="font-serif text-lg font-bold text-slate-900 dark:text-[#F8F5EE]">Reset Password</h2>
               <button type="button" onClick={() => setResetTarget(null)} className="text-slate-400">
                 <X className="h-5 w-5" />
               </button>

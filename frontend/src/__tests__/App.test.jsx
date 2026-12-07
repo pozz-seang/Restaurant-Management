@@ -10,6 +10,19 @@ import ReceiptModal from '../components/ReceiptModal';
 import InteractiveTableMap from '../components/InteractiveTableMap';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CustomerLayout from '../layouts/CustomerLayout';
+import PhoneInput from '../components/PhoneInput';
+import { formatReservationSlot, formatPhnomPenhDateTime } from '../utils/datetime';
+import { getOrderOriginMeta } from '../utils/orderOrigin';
+import {
+  normalizeKhmerDigits,
+  usdToKhr,
+  formatUsdKhr,
+} from '../config/restaurantConfig';
+import {
+  validateCambodianPhone,
+  cleanPhoneValue,
+  generateBookingSlots,
+} from '../utils/validation';
 
 function CartTester() {
   const {
@@ -244,6 +257,65 @@ describe('SRE KHMER Frontend Component & Context Tests', () => {
     fireEvent.click(screen.getByText('Yes Delete'));
     expect(confirmed).toBe(true);
     fireEvent.click(screen.getByText('Cancel'));
+    expect(cancelled).toBe(true);
+  });
+
+  it('formats reservation slot durations clearly in Asia/Phnom_Penh UTC+7 and labels order origins', () => {
+    const slotLabel = formatReservationSlot('2026-12-03T18:00:00+07:00', 90);
+    expect(slotLabel).toContain('6:00 PM');
+    expect(slotLabel).toContain('7:30 PM');
+    expect(slotLabel).toContain('90-min reservation slot');
+
+    const dateTimeLabel = formatPhnomPenhDateTime('2026-12-03T18:00:00+07:00');
+    expect(dateTimeLabel).toContain('6:00 PM');
+
+    expect(getOrderOriginMeta({ orderOrigin: 'QR_TABLE' }).label).toBe('QR Table Order');
+    expect(getOrderOriginMeta({ orderOrigin: 'WALK_IN' }).label).toBe('Walk-In / POS');
+    expect(getOrderOriginMeta({ orderOrigin: 'RESERVATION' }).label).toBe('Reservation');
+  });
+
+  it('[UI-7, UI-9, UI-10, M-5b] Normalizes Khmer digits, validates Cambodian phones, enforces 07:00-22:00 slots, and formats USD + KHR', () => {
+    expect(normalizeKhmerDigits('២០')).toBe('20');
+    expect(usdToKhr(10, 4100, 100)).toBe(41000);
+    expect(formatUsdKhr(9.5, '$', 4100)).toBe('$9.50 · ៛39,000');
+
+    expect(cleanPhoneValue('N/A')).toBe('');
+    expect(validateCambodianPhone('abc', { required: false }).valid).toBe(false);
+    expect(validateCambodianPhone('០១២ ៣៤៥ ៦៧៨', { required: true })).toMatchObject({
+      valid: true,
+      canonical: '+85512345678',
+    });
+
+    const slots90 = generateBookingSlots(90);
+    expect(slots90[0].value).toBe('07:00');
+    expect(slots90[slots90.length - 1].value).toBe('20:30');
+    expect(slots90.some((s) => s.value === '21:30')).toBe(false);
+  });
+
+  it('[UI-10, UI-12] PhoneInput strips letters while converting Khmer digits, and ConfirmDialog closes on Escape', () => {
+    let val = '';
+    const onChange = (next) => {
+      val = next;
+    };
+    const { rerender } = render(<PhoneInput value={val} onChange={onChange} />);
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: '០១២ abc ៣៤៥' } });
+    expect(val).toBe('012 345');
+
+    let cancelled = false;
+    rerender(
+      <ConfirmDialog
+        open
+        title="Sign Out?"
+        message="Leave account?"
+        confirmLabel="Sign Out"
+        onConfirm={() => {}}
+        onCancel={() => {
+          cancelled = true;
+        }}
+      />
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(cancelled).toBe(true);
   });
 });

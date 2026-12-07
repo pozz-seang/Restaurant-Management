@@ -13,6 +13,16 @@ const {
   resolveLanTargetUrl,
   buildTableTargetUrl,
 } = require('./qrCodeController');
+const {
+  getPhnomPenhDateKey,
+  getPhnomPenhDayBounds,
+  formatPhnomPenhDateTime,
+} = require('../utils/timezone');
+const { syncTableStatusAfterRelease } = require('../utils/tableState');
+const {
+  validateCambodianPhone,
+  validateReservationWithinOperatingHours,
+} = require('../utils/validation');
 
 const VALID_TABLE_SHAPES = ['ROUND', 'SQUARE', 'RECTANGLE', 'VIP_BOOTH'];
 const VALID_TABLE_STATUSES = ['AVAILABLE', 'OCCUPIED', 'RESERVED', 'CLEANING', 'UNAVAILABLE'];
@@ -34,7 +44,7 @@ const tableSchema = z.object({
 });
 
 function generateReservationNumber() {
-  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const datePart = getPhnomPenhDateKey().replace(/-/g, '');
   const randPart = crypto.randomBytes(2).toString('hex').toUpperCase();
   const numPart = Math.floor(100 + Math.random() * 900);
   return `RES-${datePart}-${randPart}${numPart}`;
@@ -42,11 +52,16 @@ function generateReservationNumber() {
 
 function parseReservationStart(input) {
   if (input.reservationTime) {
-    const dt = new Date(input.reservationTime);
+    const raw = String(input.reservationTime).trim();
+    // If client passes naive YYYY-MM-DDTHH:mm without timezone, interpret in Asia/Phnom_Penh (+07:00)
+    const normalized =
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(raw) ? `${raw}+07:00` : raw;
+    const dt = new Date(normalized);
     return Number.isNaN(dt.getTime()) ? null : dt;
   }
   if (input.date && input.time) {
-    const dt = new Date(`${input.date}T${input.time}:00`);
+    const timePart = input.time.length === 5 ? `${input.time}:00` : input.time;
+    const dt = new Date(`${input.date}T${timePart}+07:00`);
     return Number.isNaN(dt.getTime()) ? null : dt;
   }
   return null;
@@ -96,6 +111,7 @@ async function getTables(req, res, next) {
       success: true,
       data: tables.map((t) => ({
         ...t,
+        status: !t.isActive ? 'UNAVAILABLE' : t.status,
         activeOrder:
           isStaff && t.orders[0]
             ? {
@@ -342,6 +358,16 @@ async function updateTable(req, res, next) {
       return res.status(404).json({ success: false, message: 'Table not found.' });
     }
 
+    const nextIsActive = isActive !== undefined ? Boolean(isActive) : existing.isActive;
+    let resolvedStatus =
+      status !== undefined && VALID_TABLE_STATUSES.includes(status) ? status : existing.status;
+
+    if (!nextIsActive) {
+      resolvedStatus = 'UNAVAILABLE';
+    } else if (isActive === true && status === undefined && existing.status === 'UNAVAILABLE') {
+      resolvedStatus = 'AVAILABLE';
+    }
+
     const updated = await prisma.restaurantTable.update({
       where: { id },
       data: {
@@ -352,8 +378,8 @@ async function updateTable(req, res, next) {
         ...(tableShape !== undefined && VALID_TABLE_SHAPES.includes(tableShape) && { tableShape }),
         ...(posX !== undefined && { posX: Number(posX) }),
         ...(posY !== undefined && { posY: Number(posY) }),
-        ...(status !== undefined && VALID_TABLE_STATUSES.includes(status) && { status }),
-        ...(isActive !== undefined && { isActive: Boolean(isActive) }),
+        status: resolvedStatus,
+        isActive: nextIsActive,
         ...(!existing.tableToken && { tableToken: generateSecureToken('TBL') }),
       },
       include: { qrCodes: true },
@@ -425,10 +451,11 @@ async function getReservations(req, res, next) {
       where.tableId = tableId;
     }
     if (date) {
-      const dayStart = new Date(`${date}T00:00:00`);
-      const dayEnd = new Date(`${date}T23:59:59.999`);
-      if (!Number.isNaN(dayStart.getTime())) {
-        where.reservationTime = { gte: dayStart, lte: dayEnd };
+      try {
+        const { start, end } = getPhnomPenhDayBounds(date);
+        where.reservationTime = { gte: start, lte: end };
+      } catch (_) {
+        // Ignore malformed date filter cleanly
       }
     }
     if (search && search.trim()) {
@@ -540,6 +567,14 @@ async function createReservation(req, res, next) {
     });
 
     const parsed = schema.parse(req.body);
+    const phoneCheck = validateCambodianPhone(parsed.customerPhone, { required: true });
+    if (!phoneCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: phoneCheck.error,
+      });
+    }
+
     const reqStart = parseReservationStart(parsed);
     if (!reqStart) {
       return res.status(400).json({
@@ -565,6 +600,15 @@ async function createReservation(req, res, next) {
 
     const durationMinutes =
       parsed.durationMinutes || restaurant.settings?.defaultReservationDuration || 90;
+
+    const hoursCheck = validateReservationWithinOperatingHours(reqStart, durationMinutes);
+    if (!hoursCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: hoursCheck.message,
+      });
+    }
+
     const bufferMinutes = restaurant.settings?.reservationBufferMinutes ?? 15;
     const reqEnd = new Date(reqStart.getTime() + durationMinutes * 60000);
     const isNearCurrentTime = Math.abs(reqStart.getTime() - Date.now()) <= 45 * 60000;
@@ -702,7 +746,7 @@ async function createReservation(req, res, next) {
           userId: req.user?.id || null,
           reservationNumber,
           customerName: parsed.customerName,
-          customerPhone: parsed.customerPhone,
+          customerPhone: phoneCheck.canonical || parsed.customerPhone,
           customerEmail: parsed.customerEmail ? parsed.customerEmail.trim() : null,
           guestCount: parsed.guestCount,
           reservationTime: reqStart,
@@ -717,10 +761,7 @@ async function createReservation(req, res, next) {
     });
 
     // Step 2: ONLY AFTER the reservation transaction commits, create notifications for Admin & Cashier
-    const dateTimeFormatted = `${reservation.reservationTime.toLocaleDateString()} ${reservation.reservationTime.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    })}`;
+    const dateTimeFormatted = `${formatPhnomPenhDateTime(reservation.reservationTime)} (UTC+7)`;
 
     const notifMetadata = JSON.stringify({
       reservationId: reservation.id,
@@ -732,6 +773,8 @@ async function createReservation(req, res, next) {
       customerPhone: reservation.customerPhone,
       guestCount: reservation.guestCount,
       reservationTime: reservation.reservationTime.toISOString(),
+      durationMinutes: reservation.durationMinutes,
+      timezone: 'Asia/Phnom_Penh',
       notes: reservation.notes,
     });
 
@@ -831,6 +874,13 @@ async function updateReservationStatus(req, res, next) {
       }
     }
 
+    if (parsed.status === 'ARRIVED' && existing.table && !existing.table.isActive) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot check guests into an inactive table.',
+      });
+    }
+
     const now = new Date();
     const { updated, updatedTable } = await prisma.$transaction(async (tx) => {
       const resData = {
@@ -856,18 +906,9 @@ async function updateReservationStatus(req, res, next) {
           data: { status: 'OCCUPIED' },
         });
       } else if (['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(parsed.status)) {
-        const activeOrdersCount = await tx.order.count({
-          where: {
-            tableId: resRecord.tableId,
-            status: { in: ['NEW', 'ACCEPTED', 'CONFIRMED', 'PREPARING', 'READY', 'SERVED'] },
-          },
+        tbl = await syncTableStatusAfterRelease(tx, resRecord.tableId, {
+          excludeReservationId: resRecord.id,
         });
-        if (activeOrdersCount === 0 && existing.table?.status !== 'UNAVAILABLE') {
-          tbl = await tx.restaurantTable.update({
-            where: { id: resRecord.tableId },
-            data: { status: 'AVAILABLE' },
-          });
-        }
       }
 
       return { updated: resRecord, updatedTable: tbl };
