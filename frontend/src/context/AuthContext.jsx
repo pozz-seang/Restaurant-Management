@@ -36,12 +36,24 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  const claimGuestOrdersIfPresent = async () => {
+    try {
+      const guestToken = localStorage.getItem('rms_guest_token');
+      if (guestToken) {
+        await api.post('/orders/claim-guest', { guestToken });
+      }
+    } catch {
+      // ignore non-critical claim errors
+    }
+  };
+
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     const { token, user: loggedInUser } = res.data.data;
     localStorage.setItem('rms_auth_token', token);
     localStorage.setItem('rms_auth_user', JSON.stringify(loggedInUser));
     setUser(loggedInUser);
+    await claimGuestOrdersIfPresent();
     return loggedInUser;
   };
 
@@ -51,6 +63,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem('rms_auth_token', token);
     localStorage.setItem('rms_auth_user', JSON.stringify(registeredUser));
     setUser(registeredUser);
+    await claimGuestOrdersIfPresent();
     return registeredUser;
   };
 

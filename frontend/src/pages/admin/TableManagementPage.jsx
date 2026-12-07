@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
-import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
 const STATUS_STYLES = {
@@ -35,9 +35,9 @@ const BADGE_STYLES = {
 };
 
 export default function TableManagementPage() {
-  const { hasRole } = useAuth();
   const toast = useToast();
-  const canManageTables = hasRole('SUPER_ADMIN', 'ADMIN');
+  const { user } = useAuth();
+  const canManageTables = ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeZone, setActiveZone] = useState('ALL');
@@ -204,7 +204,7 @@ export default function TableManagementPage() {
           <h1 className="text-2xl font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
             Table & Floor Plan Management
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Manage tables, seating capacities, shapes, zones, availability, and reservation timing rules.
           </p>
         </div>
@@ -212,13 +212,13 @@ export default function TableManagementPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/admin/live-booking"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9A45C]/50 bg-white dark:bg-[#18211D] px-3.5 py-2.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] hover:bg-[#F8F5EE]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9A45C]/50 bg-white dark:bg-[#18211D] px-3.5 py-2.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] hover:bg-[#F8F5EE] dark:hover:bg-[#111714]"
           >
             <Calendar className="h-4 w-4 text-[#C9A45C]" />
             <span>Live Floor Map</span>
           </Link>
 
-          {canManageTables && (
+          {canManageTables ? (
             <button
               type="button"
               onClick={openCreate}
@@ -227,65 +227,72 @@ export default function TableManagementPage() {
               <Plus className="h-4 w-4 text-[#C9A45C]" />
               <span>Add Table</span>
             </button>
+          ) : (
+            <span
+              title="Only Admin / Super Admin can add or delete tables"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#27352E] bg-slate-100 dark:bg-[#111714] px-3.5 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400"
+            >
+              Cashier Mode (Live Status Only)
+            </span>
           )}
         </div>
       </div>
 
-      {/* Reservation Duration & Buffer Time Config */}
+      {/* Reservation Duration & Buffer Time Config (Admin / Super Admin only) */}
       {canManageTables && (
         <form
           onSubmit={handleSaveBookingConfig}
           className="flex flex-col gap-3 rounded-2xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-4 sm:flex-row sm:items-end"
         >
-        <div className="flex items-center gap-2 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] sm:pb-2">
-          <Clock className="h-4 w-4 text-[#C9A45C]" />
-          <span>Booking Window Settings:</span>
-        </div>
-        <div>
-          <label className="block text-[11px] font-bold text-slate-500">
-            Default Duration (mins)
-          </label>
-          <input
-            type="number"
-            min={30}
-            max={360}
-            value={bookingConfig.defaultReservationDuration}
-            onChange={(e) =>
-              setBookingConfig({
-                ...bookingConfig,
-                defaultReservationDuration: Number(e.target.value),
-              })
-            }
-            className="mt-1 w-32 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-1.5 text-xs font-bold"
-          />
-        </div>
-        <div>
-          <label className="block text-[11px] font-bold text-slate-500">
-            Turnover Buffer (mins)
-          </label>
-          <input
-            type="number"
-            min={0}
-            max={120}
-            value={bookingConfig.reservationBufferMinutes}
-            onChange={(e) =>
-              setBookingConfig({
-                ...bookingConfig,
-                reservationBufferMinutes: Number(e.target.value),
-              })
-            }
-            className="mt-1 w-32 rounded-xl border border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-1.5 text-xs font-bold"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={savingConfig}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-extrabold text-[#164B3B] hover:bg-[#DFC180]"
-        >
-          <Save className="h-3.5 w-3.5" />
-          <span>{savingConfig ? 'Saving...' : 'Save Timing'}</span>
-        </button>
-      </form>
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180] sm:pb-2">
+            <Clock className="h-4 w-4 text-[#C9A45C]" />
+            <span>Booking Window Settings:</span>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              Default Duration (mins)
+            </label>
+            <input
+              type="number"
+              min={30}
+              max={360}
+              value={bookingConfig.defaultReservationDuration}
+              onChange={(e) =>
+                setBookingConfig({
+                  ...bookingConfig,
+                  defaultReservationDuration: Number(e.target.value),
+                })
+              }
+              className="mt-1 w-32 rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] text-slate-900 dark:text-[#F8F5EE] px-3 py-1.5 text-xs font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              Turnover Buffer (mins)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={120}
+              value={bookingConfig.reservationBufferMinutes}
+              onChange={(e) =>
+                setBookingConfig({
+                  ...bookingConfig,
+                  reservationBufferMinutes: Number(e.target.value),
+                })
+              }
+              className="mt-1 w-32 rounded-xl border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] text-slate-900 dark:text-[#F8F5EE] px-3 py-1.5 text-xs font-bold"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={savingConfig}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-extrabold text-[#164B3B] hover:bg-[#DFC180]"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{savingConfig ? 'Saving...' : 'Save Timing'}</span>
+          </button>
+        </form>
       )}
 
       {/* Zone Tabs */}
@@ -311,117 +318,123 @@ export default function TableManagementPage() {
         <div className="py-12 text-center text-xs text-slate-500">Loading tables...</div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredTables.map((tbl) => (
-            <div
-              key={tbl.id}
-              className={`flex flex-col justify-between rounded-2xl border-2 p-5 transition shadow-2xs ${
-                !tbl.isActive
-                  ? 'bg-slate-100 border-slate-300 opacity-75 dark:bg-slate-800/40 dark:border-slate-700'
-                  : STATUS_STYLES[tbl.status] || STATUS_STYLES.AVAILABLE
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xl font-extrabold">{tbl.tableNumber}</span>
-                  <div className="flex items-center gap-1.5">
-                    {!tbl.isActive && (
-                      <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                        INACTIVE
-                      </span>
-                    )}
+          {filteredTables.map((tbl) => {
+            const effectiveStatus = !tbl.isActive ? 'UNAVAILABLE' : tbl.status;
+            return (
+              <div
+                key={tbl.id}
+                className={`flex flex-col justify-between rounded-2xl border-2 p-5 transition shadow-2xs ${
+                  !tbl.isActive
+                    ? 'bg-slate-100 border-slate-300 text-slate-700 opacity-85 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-300'
+                    : STATUS_STYLES[tbl.status] || STATUS_STYLES.AVAILABLE
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xl font-extrabold">{tbl.tableNumber}</span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                        BADGE_STYLES[tbl.status] || BADGE_STYLES.AVAILABLE
+                        !tbl.isActive
+                          ? 'bg-rose-600 text-white'
+                          : BADGE_STYLES[effectiveStatus] || BADGE_STYLES.AVAILABLE
                       }`}
                     >
-                      {tbl.status}
+                      {!tbl.isActive ? 'INACTIVE · UNAVAILABLE' : effectiveStatus}
                     </span>
                   </div>
-                </div>
-                <p className="mt-1 text-xs font-bold opacity-90">{tbl.name}</p>
-                <p className="text-[11px] opacity-75">
-                  {tbl.floorZone} · {tbl.tableShape || 'RECTANGLE'}
-                </p>
+                  <p className="mt-1 text-xs font-bold opacity-90">{tbl.name}</p>
+                  <p className="text-[11px] opacity-75">
+                    {tbl.floorZone} · {tbl.tableShape || 'RECTANGLE'}
+                  </p>
 
-                <div className="mt-3 flex items-center gap-3 text-xs">
-                  <span className="inline-flex items-center gap-1 font-semibold">
-                    <Users className="h-3.5 w-3.5" /> {tbl.capacity} seats
-                  </span>
-                  <Link
-                    to="/admin/qr-codes"
-                    className="inline-flex items-center gap-1 font-bold text-[#164B3B] dark:text-[#DFC180] hover:underline"
-                  >
-                    <QrCode className="h-3.5 w-3.5" /> {tbl.qrCodes?.length || 0} QR
-                  </Link>
-                </div>
-
-                {tbl.activeOrder && (
-                  <div className="mt-3 rounded-xl bg-white/90 dark:bg-[#111714] p-2.5 text-xs border border-[#C9A45C]/40">
-                    <p className="font-bold">Active: {tbl.activeOrder.orderNumber}</p>
-                    <p className="text-[11px] opacity-80">
-                      {tbl.activeOrder.status} · ${Number(tbl.activeOrder.totalAmount).toFixed(2)}
-                    </p>
+                  <div className="mt-3 flex items-center gap-3 text-xs">
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <Users className="h-3.5 w-3.5" /> {tbl.capacity} seats
+                    </span>
+                    <Link
+                      to="/admin/qr-codes"
+                      className="inline-flex items-center gap-1 font-bold text-[#164B3B] dark:text-[#DFC180] hover:underline"
+                    >
+                      <QrCode className="h-3.5 w-3.5" /> {tbl.qrCodes?.length || 0} QR
+                    </Link>
                   </div>
-                )}
-              </div>
 
-              <div className="mt-4 space-y-2.5 border-t border-black/10 dark:border-white/10 pt-3">
-                <div className="grid grid-cols-4 gap-1">
-                  {['AVAILABLE', 'OCCUPIED', 'RESERVED', 'UNAVAILABLE'].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => handleQuickStatus(tbl, st)}
-                      className={`rounded-lg py-1.5 text-[10px] font-bold transition ${
-                        tbl.status === st
-                          ? 'bg-[#164B3B] text-white'
-                          : 'bg-white/80 dark:bg-black/20 hover:bg-white'
-                      }`}
-                    >
-                      {st.slice(0, 4)}
-                    </button>
-                  ))}
+                  {tbl.activeOrder && (
+                    <div className="mt-3 rounded-xl bg-white/90 dark:bg-[#111714] p-2.5 text-xs border border-[#C9A45C]/40">
+                      <p className="font-bold">Active: {tbl.activeOrder.orderNumber}</p>
+                      <p className="text-[11px] opacity-80">
+                        {tbl.activeOrder.status} · ${Number(tbl.activeOrder.totalAmount).toFixed(2)}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleActive(tbl)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/85 dark:bg-black/20 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white"
-                  >
-                    <Power className="h-3 w-3" />
-                    {tbl.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
+                <div className="mt-4 space-y-2.5 border-t border-black/10 dark:border-white/10 pt-3">
+                  <div className="grid grid-cols-4 gap-1">
+                    {['AVAILABLE', 'OCCUPIED', 'RESERVED', 'UNAVAILABLE'].map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={!tbl.isActive}
+                        title={
+                          !tbl.isActive
+                            ? 'Activate this table before changing availability'
+                            : `Set ${tbl.tableNumber} to ${st}`
+                        }
+                        onClick={() => handleQuickStatus(tbl, st)}
+                        className={`rounded-lg py-1.5 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                          effectiveStatus === st
+                            ? 'bg-[#164B3B] text-white'
+                            : 'bg-white/80 dark:bg-black/20 hover:bg-white dark:hover:bg-black/40'
+                        }`}
+                      >
+                        {st.slice(0, 4)}
+                      </button>
+                    ))}
+                  </div>
 
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(tbl)}
-                      className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 hover:bg-white"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                    {canManageTables && (
+                  {canManageTables && (
+                    <div className="flex items-center justify-between gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setDeleteTarget(tbl)}
-                        className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 text-rose-600 hover:bg-white"
+                        onClick={() => handleToggleActive(tbl)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white/85 dark:bg-black/20 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white dark:hover:bg-black/40"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Power className="h-3 w-3" />
+                        {tbl.isActive ? 'Deactivate' : 'Activate'}
                       </button>
-                    )}
-                  </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(tbl)}
+                          title="Edit Table"
+                          className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 hover:bg-white dark:hover:bg-black/40"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(tbl)}
+                          title="Delete Table"
+                          className="rounded-lg bg-white/85 dark:bg-black/20 p-1.5 text-rose-600 hover:bg-white dark:hover:bg-black/40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {/* Create / Edit Table Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#202824]/60 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
+          className="fixed inset-0 z-50 !mt-0 flex items-end sm:items-center justify-center bg-[#202824]/65 p-0 sm:p-4 backdrop-blur-sm animate-backdrop-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}

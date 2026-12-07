@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Search,
   Clock,
@@ -12,12 +12,24 @@ import {
   ShieldCheck,
   RefreshCw,
   Utensils,
+  MapPin,
+  ExternalLink,
+  AlertTriangle,
+  ShoppingBag,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import ReceiptModal from '../../components/ReceiptModal';
+import PhoneInput from '../../components/PhoneInput';
+import { validateCambodianPhone } from '../../utils/validation';
+import {
+  RESTAURANT_CONFIG,
+  formatUsdKhr,
+  formatExchangeRateNote,
+} from '../../config/restaurantConfig';
 
 const ORDER_STEPS = [
   { key: 'NEW', label: 'New Order', icon: Clock },
@@ -36,10 +48,13 @@ function normalizeStepIndex(status) {
 export default function OrderTrackingPage() {
   const { reference } = useParams();
   const navigate = useNavigate();
-  const { recentOrderRefs, saveOrderReference } = useCart();
+  const { recentOrderRefs, saveOrderReference, guestToken, resetGuestHistory } = useCart();
+  const { user } = useAuth();
   const toast = useToast();
 
   const [searchInput, setSearchInput] = useState(reference || '');
+  const [showFindByPhone, setShowFindByPhone] = useState(false);
+  const [lookupPhone, setLookupPhone] = useState('');
   const [order, setOrder] = useState(null);
   const [historyOrders, setHistoryOrders] = useState([]);
   const [restaurant, setRestaurant] = useState(null);
@@ -51,16 +66,25 @@ export default function OrderTrackingPage() {
   const [processingPayment, setProcessingPayment] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState('');
 
-  const fetchOrder = async (refCode) => {
+  const fetchOrder = async (refCode, phoneValue = '') => {
     if (!refCode) return;
     setLoading(true);
     setError('');
     try {
-      const res = await api.get(`/orders/track/${refCode.trim()}`);
+      const params = new URLSearchParams();
+      if (phoneValue) params.set('phone', phoneValue);
+      if (guestToken) params.set('guestToken', guestToken);
+      const query = params.toString() ? `?${params.toString()}` : '';
+      const res = await api.get(`/orders/track/${encodeURIComponent(refCode.trim())}${query}`, {
+        headers: guestToken ? { 'X-Guest-Token': guestToken } : {},
+      });
       setOrder(res.data.data);
       saveOrderReference(res.data.data.trackingToken);
     } catch (err) {
-      setError(err.response?.data?.message || 'Order not found. Please check your reference code.');
+      setError(
+        err.response?.data?.message ||
+          'Order not found. For Order #, please also enter the phone number used at checkout.'
+      );
       setOrder(null);
     } finally {
       setLoading(false);
@@ -68,9 +92,19 @@ export default function OrderTrackingPage() {
   };
 
   const fetchOrderHistory = async () => {
-    if (!recentOrderRefs || recentOrderRefs.length === 0) return;
     try {
-      const res = await api.get(`/orders/history?references=${recentOrderRefs.join(',')}`);
+      const params = new URLSearchParams();
+      if (guestToken) params.set('guestToken', guestToken);
+      if (recentOrderRefs && recentOrderRefs.length > 0) {
+        params.set('references', recentOrderRefs.join(','));
+      }
+      if (!user && !guestToken && (!recentOrderRefs || recentOrderRefs.length === 0)) {
+        setHistoryOrders([]);
+        return;
+      }
+      const res = await api.get(`/orders/history?${params.toString()}`, {
+        headers: guestToken ? { 'X-Guest-Token': guestToken } : {},
+      });
       setHistoryOrders(res.data.data || []);
     } catch {
       // ignore
@@ -80,7 +114,7 @@ export default function OrderTrackingPage() {
   useEffect(() => {
     api.get('/settings').then((res) => setRestaurant(res.data.data)).catch(() => {});
     fetchOrderHistory();
-  }, [recentOrderRefs]);
+  }, [recentOrderRefs, guestToken, user?.id]);
 
   useEffect(() => {
     if (reference) {
@@ -127,7 +161,17 @@ export default function OrderTrackingPage() {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (!searchInput.trim()) return;
-    navigate(`/track/${searchInput.trim().toUpperCase()}`);
+    const cleanRef = searchInput.trim().toUpperCase();
+    if (showFindByPhone) {
+      const phoneCheck = validateCambodianPhone(lookupPhone, { required: true });
+      if (!phoneCheck.valid) {
+        setError(phoneCheck.error);
+        return;
+      }
+      fetchOrder(cleanRef, phoneCheck.normalized);
+      return;
+    }
+    navigate(`/track/${cleanRef}`);
   };
 
   const handleInitiateSandboxPayment = async () => {
@@ -177,7 +221,9 @@ export default function OrderTrackingPage() {
         notes: 'Customer requested to pay at front counter.',
       });
       toast.success('Pay-at-Counter request registered.');
-      setPaymentMessage('Pay-at-Counter request registered. Please proceed to the cashier desk.');
+      setPaymentMessage(
+        `Please pay ${formatUsdKhr(order.totalAmount, khrPerUsd)} at the cashier counter. Your status updates automatically once confirmed.`
+      );
       fetchOrder(order.trackingToken);
     } catch (err) {
       toast.info(err.response?.data?.message || 'Payment request already registered.');
@@ -187,37 +233,85 @@ export default function OrderTrackingPage() {
   };
 
   const currentStepIndex = order ? normalizeStepIndex(order.status) : -1;
+  const khrPerUsd =
+    order?.exchangeRateKhr || restaurant?.settings?.khrPerUsd || RESTAURANT_CONFIG.KHR_PER_USD;
+  const sandboxEnabled =
+    restaurant?.settings?.sandboxPaymentEnabled ?? RESTAURANT_CONFIG.ENABLE_SANDBOX_PAYMENT;
+  const paidPayment = (order?.payments || []).find((p) => p.status === 'PAID');
+  const pendingCounterPayment = (order?.payments || []).find(
+    (p) => p.status === 'PENDING' && ['COUNTER', 'CASH'].includes(p.paymentMethod)
+  );
+  const paymentStageIndex =
+    order?.paymentStatus === 'PAID'
+      ? 3
+      : sandboxSession || (order?.payments || []).some((p) => p.status === 'PENDING')
+      ? 2
+      : 1;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 space-y-6">
       {/* Lookup Bar */}
       <div className="rounded-3xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xs">
-        <h1 className="text-xl sm:text-2xl font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
-          Live Order Status
-        </h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Track your dishes in real time from the SRE KHMER kitchen using your Order # or Tracking Reference.
-        </p>
-
-        <form onSubmit={handleSearchSubmit} className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Enter Order # or Reference (e.g. SK-DEMO-1002)"
-              className="w-full rounded-2xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] py-2.5 pl-10 pr-4 text-sm font-semibold uppercase focus:border-[#C9A45C] focus:outline-none"
-            />
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
+              Live Order Status ·{' '}
+              <span lang="km" className="font-khmer-body text-base sm:text-lg text-[#C9A45C]">
+                តាមដានការកុម្ម៉ង់
+              </span>
+            </h1>
+            <p className="mt-1 text-xs text-slate-500">
+              Track your dishes in real time using your private Tracking Ref, or search by Order # + phone number.
+            </p>
           </div>
           <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#164B3B] px-6 py-2.5 text-sm font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+            type="button"
+            onClick={() => {
+              setShowFindByPhone((v) => !v);
+              setError('');
+            }}
+            className="min-h-[36px] rounded-xl border border-[#C9A45C]/50 bg-[#F8F5EE] dark:bg-[#111714] px-3 py-1.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180]"
           >
-            <RefreshCw className={`h-4 w-4 text-[#C9A45C] ${loading ? 'animate-spin' : ''}`} />
-            <span>Track</span>
+            {showFindByPhone ? 'Use Tracking Ref' : 'Find my order (Order # + Phone)'}
           </button>
+        </div>
+
+        <form onSubmit={handleSearchSubmit} className="mt-4 space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={
+                  showFindByPhone
+                    ? 'Enter Order # (e.g. ORD-20261207-1234)'
+                    : 'Enter Tracking Reference (e.g. SK-...)'
+                }
+                className="w-full rounded-2xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] py-2.5 pl-10 pr-4 text-sm font-semibold uppercase focus:border-[#C9A45C] focus:outline-none"
+              />
+            </div>
+            {showFindByPhone && (
+              <div className="sm:w-64">
+                <PhoneInput
+                  id="find-order-phone"
+                  required
+                  value={lookupPhone}
+                  onChange={setLookupPhone}
+                  placeholder="012 345 678"
+                />
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={loading}
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#164B3B] px-6 py-2.5 text-sm font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+            >
+              <RefreshCw className={`h-4 w-4 text-[#C9A45C] ${loading ? 'animate-spin' : ''}`} />
+              <span>{showFindByPhone ? 'Find Order' : 'Track'}</span>
+            </button>
+          </div>
         </form>
 
         {error && (
@@ -226,6 +320,40 @@ export default function OrderTrackingPage() {
           </div>
         )}
       </div>
+
+      {/* Empty device state when no active order and no device history */}
+      {!order && !loading && historyOrders.length === 0 && (
+        <div className="rounded-3xl border border-dashed border-[#C9A45C]/50 bg-white dark:bg-[#18211D] p-8 text-center space-y-3">
+          <ShoppingBag className="mx-auto h-10 w-10 text-[#C9A45C]" />
+          <h2 className="text-lg font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
+            No orders on this device yet
+          </h2>
+          {/* TODO: native Khmer review */}
+          <p lang="km" className="text-xs font-bold text-[#A6833E] dark:text-[#DFC180]">
+            មិនទាន់មានការកុម្ម៉ង់លើឧបករណ៍នេះទេ
+          </p>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Orders placed from this browser appear here automatically. If you ordered elsewhere, use{' '}
+            <strong>Find my order (Order # + Phone)</strong> above or sign in to view your account orders.
+          </p>
+          <div className="pt-2 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/menu"
+              className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-[#164B3B] px-5 py-2.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
+            >
+              Browse Menu · <span lang="km">មើលមុខម្ហូប</span>
+            </Link>
+            {!user && (
+              <Link
+                to="/account"
+                className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl border border-[#C9A45C] px-5 py-2.5 text-xs font-extrabold text-[#164B3B] dark:text-[#DFC180]"
+              >
+                Sign in to view account orders
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Active Order Card */}
       {order && (
@@ -248,6 +376,29 @@ export default function OrderTrackingPage() {
                   ? `Delivery (${order.deliveryAddress || 'Address provided'})`
                   : 'Takeaway'}
               </p>
+              {order.orderType === 'DELIVERY' && (order.deliveryNote || (order.deliveryLat != null && order.deliveryLng != null)) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                  {order.deliveryNote && (
+                    <span className="rounded-lg bg-[#F8F5EE] dark:bg-[#111714] px-2 py-0.5 font-semibold text-slate-600 dark:text-slate-300">
+                      Note: {order.deliveryNote}
+                    </span>
+                  )}
+                  {order.deliveryLat != null && order.deliveryLng != null && (
+                    <a
+                      href={`https://www.google.com/maps?q=${order.deliveryLat},${order.deliveryLng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-[#164B3B] dark:text-[#DFC180] hover:underline"
+                    >
+                      <MapPin className="h-3.5 w-3.5 text-[#C9A45C]" />
+                      <span>
+                        Pin: {Number(order.deliveryLat).toFixed(5)}, {Number(order.deliveryLng).toFixed(5)}
+                      </span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             <button
@@ -339,7 +490,9 @@ export default function OrderTrackingPage() {
                         <p className="italic text-[#A6833E]">Note: {item.specialInstructions}</p>
                       )}
                     </div>
-                    <span className="font-bold">${Number(item.totalPrice).toFixed(2)}</span>
+                    <span className="font-bold text-right">
+                      {formatUsdKhr(item.totalPrice, khrPerUsd)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -349,10 +502,38 @@ export default function OrderTrackingPage() {
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#164B3B] dark:text-[#DFC180]">
                 Order Total & Payment
               </h3>
+
+              {/* [M-5a] 4-step payment progress indicator */}
+              {order.status !== 'CANCELLED' && (
+                <div className="grid grid-cols-4 gap-1 text-center">
+                  {['Placed', 'Method', 'Pay', 'Paid'].map((label, idx) => {
+                    const done = idx <= paymentStageIndex;
+                    return (
+                      <div key={label} className="space-y-1">
+                        <div
+                          className={`h-1.5 rounded-full transition ${
+                            done ? 'bg-emerald-600' : 'bg-slate-200 dark:bg-[#27352E]'
+                          }`}
+                        />
+                        <span
+                          className={`block text-[10px] font-bold ${
+                            done
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span>${Number(order.subtotal).toFixed(2)}</span>
+                  <span>{formatUsdKhr(order.subtotal, khrPerUsd)}</span>
                 </div>
                 {Number(order.discountAmount || 0) > 0 && (
                   <div className="flex justify-between text-emerald-700 font-bold">
@@ -374,8 +555,11 @@ export default function OrderTrackingPage() {
                 )}
                 <div className="flex justify-between border-t border-slate-200 dark:border-[#27352E] pt-2 text-sm font-extrabold text-[#164B3B] dark:text-[#DFC180]">
                   <span>Total</span>
-                  <span>${Number(order.totalAmount).toFixed(2)}</span>
+                  <span className="text-right">{formatUsdKhr(order.totalAmount, khrPerUsd)}</span>
                 </div>
+                <p className="text-[10px] font-bold text-slate-500 text-right">
+                  {formatExchangeRateNote(khrPerUsd)}
+                </p>
               </div>
 
               <div className="flex items-center justify-between rounded-xl bg-white dark:bg-[#18211D] px-3 py-2 border border-slate-200 dark:border-[#27352E] text-xs">
@@ -384,6 +568,8 @@ export default function OrderTrackingPage() {
                   className={`rounded-full px-2.5 py-0.5 font-bold ${
                     order.paymentStatus === 'PAID'
                       ? 'bg-emerald-100 text-emerald-800'
+                      : order.paymentStatus === 'FAILED'
+                      ? 'bg-rose-100 text-rose-800'
                       : order.paymentStatus === 'PENDING'
                       ? 'bg-amber-100 text-amber-800'
                       : 'bg-slate-200 text-slate-700'
@@ -393,6 +579,43 @@ export default function OrderTrackingPage() {
                 </span>
               </div>
 
+              {order.paymentStatus === 'PAID' && paidPayment && (
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-[11px] space-y-1 text-emerald-900 dark:text-emerald-200">
+                  <p className="font-extrabold">
+                    Paid · <span lang="km">បានទូទាត់រួចរាល់</span>
+                  </p>
+                  <p>
+                    Method: <strong>{paidPayment.paymentMethod}</strong> · Ref:{' '}
+                    <span className="font-mono">{paidPayment.transactionRef}</span>
+                  </p>
+                  {paidPayment.paidAt && (
+                    <p className="text-[10px] opacity-80">
+                      Confirmed: {new Date(paidPayment.paidAt).toLocaleString()}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {order.paymentStatus === 'FAILED' && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-semibold text-rose-800 space-y-1">
+                  <p className="font-extrabold">
+                    Payment declined · <span lang="km">ការទូទាត់ត្រូវបានបដិសេធ</span>
+                  </p>
+                  <p>Please retry checkout below or pay at the cashier counter.</p>
+                </div>
+              )}
+
+              {order.paymentStatus !== 'PAID' && pendingCounterPayment && (
+                <div className="rounded-xl border border-amber-200 dark:border-amber-700/50 bg-amber-50/80 dark:bg-amber-950/30 p-3 text-[11px] text-amber-950 dark:text-amber-100 space-y-1">
+                  <p className="font-extrabold">
+                    Awaiting Cashier Confirmation · <span lang="km">រង់ចាំបេឡាករទទួលប្រាក់</span>
+                  </p>
+                  <p>
+                    Please pay <strong>{formatUsdKhr(order.totalAmount, khrPerUsd)}</strong> at the counter.
+                  </p>
+                </div>
+              )}
+
               {paymentMessage && (
                 <div className="rounded-xl bg-white dark:bg-[#18211D] border border-[#C9A45C]/40 p-2.5 text-xs">
                   {paymentMessage}
@@ -401,22 +624,34 @@ export default function OrderTrackingPage() {
 
               {order.paymentStatus !== 'PAID' && order.status !== 'CANCELLED' && (
                 <div className="space-y-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleInitiateSandboxPayment}
-                    disabled={processingPayment}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#164B3B] py-2.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A]"
-                  >
-                    <CreditCard className="h-4 w-4 text-[#C9A45C]" />
-                    <span>Pay Online (Test Gateway)</span>
-                  </button>
+                  {sandboxEnabled && (
+                    <>
+                      <div className="flex items-center justify-center gap-1.5 rounded-lg bg-amber-100/80 dark:bg-amber-950/40 px-2.5 py-1 text-[10px] font-extrabold text-amber-900 dark:text-amber-200">
+                        <AlertTriangle className="h-3 w-3 shrink-0" />
+                        <span>SANDBOX TEST MODE — No real money</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleInitiateSandboxPayment}
+                        disabled={processingPayment}
+                        className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#164B3B] py-2.5 text-xs font-extrabold text-[#F8F5EE] hover:bg-[#0F352A] disabled:opacity-60"
+                      >
+                        <CreditCard className="h-4 w-4 text-[#C9A45C]" />
+                        <span>
+                          {processingPayment
+                            ? 'Opening Test Gateway...'
+                            : 'Open Sandbox Test Checkout'}
+                        </span>
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={handleRequestCounterPayment}
                     disabled={processingPayment}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#C9A45C]/50 bg-white dark:bg-[#18211D] py-2 text-xs font-bold hover:bg-[#F8F5EE]"
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#C9A45C]/50 bg-white dark:bg-[#18211D] py-2 text-xs font-bold hover:bg-[#F8F5EE] disabled:opacity-60"
                   >
-                    <span>Pay Cash / Card at Counter</span>
+                    <span>Pay Cash / KHQR at Counter</span>
                   </button>
                 </div>
               )}
@@ -433,40 +668,51 @@ export default function OrderTrackingPage() {
             if (e.target === e.currentTarget) setSandboxSession(null);
           }}
         >
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl space-y-4 animate-sheet-up">
+          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#18211D] p-6 shadow-2xl space-y-4 animate-sheet-up border-t-4 border-amber-400">
+            <div className="rounded-xl bg-amber-100 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 px-3 py-2 text-[11px] font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>SANDBOX / TEST MODE — No real money is charged</span>
+            </div>
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="h-6 w-6 text-[#164B3B] dark:text-[#C9A45C]" />
               <div>
-                <h3 className="text-lg font-extrabold">{sandboxSession.provider} Checkout</h3>
+                <h3 className="text-lg font-extrabold">{sandboxSession.provider} Test Checkout</h3>
                 <p className="text-xs text-slate-500">Ref: {sandboxSession.transactionRef}</p>
               </div>
             </div>
             <p className="rounded-xl bg-[#F8F5EE] dark:bg-[#111714] p-3 text-xs text-slate-600 dark:text-slate-300 border border-[#C9A45C]/30">
-              Online payments remain <strong>PENDING</strong> until confirmed by the payment provider.
+              Total due: <strong>{formatUsdKhr(order?.totalAmount || 0, khrPerUsd)}</strong>. Online payments remain{' '}
+              <strong>PENDING</strong> until confirmed below.
             </p>
             <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => handleConfirmSandboxPayment('SUCCESS')}
                 disabled={processingPayment}
-                className="w-full rounded-xl bg-emerald-600 py-3 text-xs font-extrabold text-white hover:bg-emerald-700"
+                className="min-h-[44px] w-full rounded-xl bg-emerald-600 py-3 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
-                Authorize Test Payment (${Number(order?.totalAmount || 0).toFixed(2)})
+                {processingPayment
+                  ? 'Confirming Test Payment...'
+                  : `Authorize Test Payment (${formatUsdKhr(order?.totalAmount || 0, khrPerUsd)})`}
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmSandboxPayment('FAILED')}
                 disabled={processingPayment}
-                className="w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-xs font-semibold text-rose-700"
+                className="min-h-[44px] w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-xs font-semibold text-rose-700 disabled:opacity-60"
               >
                 Simulate Declined Payment
               </button>
               <button
                 type="button"
-                onClick={() => setSandboxSession(null)}
-                className="w-full py-1.5 text-xs text-slate-500"
+                onClick={() => {
+                  setSandboxSession(null);
+                  fetchOrder(order.trackingToken);
+                }}
+                disabled={processingPayment}
+                className="min-h-[40px] w-full py-1.5 text-xs font-semibold text-slate-500"
               >
-                Close
+                Cancel / Close
               </button>
             </div>
           </div>
@@ -475,11 +721,40 @@ export default function OrderTrackingPage() {
 
       {/* Recent Orders */}
       {historyOrders.length > 0 && (
-        <div className="rounded-3xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xs">
-          <h2 className="text-lg font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
-            Your Recent Orders
-          </h2>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="rounded-3xl border border-[#C9A45C]/30 bg-white dark:bg-[#18211D] p-5 sm:p-6 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#164B3B] dark:text-[#F8F5EE]">
+                {user ? 'Your Orders' : 'Orders on This Device'}
+              </h2>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {user ? (
+                  'Synced with your SRE KHMER account.'
+                ) : (
+                  <>
+                    Saved on this browser/device.{' '}
+                    <Link to="/account" className="font-bold text-[#164B3B] dark:text-[#DFC180] underline">
+                      Sign in to keep orders across devices
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
+            </div>
+            {!user && (
+              <button
+                type="button"
+                onClick={() => {
+                  resetGuestHistory();
+                  setHistoryOrders([]);
+                }}
+                className="text-[11px] font-bold text-slate-500 hover:text-rose-600"
+              >
+                Clear device list
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {historyOrders.map((hist) => (
               <button
                 key={hist.id}
@@ -497,10 +772,10 @@ export default function OrderTrackingPage() {
                     {hist.status}
                   </span>
                 </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                  <span>{hist.trackingToken}</span>
-                  <span className="font-extrabold text-[#164B3B] dark:text-[#DFC180]">
-                    ${Number(hist.totalAmount).toFixed(2)}
+                <div className="mt-2 flex items-center justify-between text-xs text-slate-500 gap-2">
+                  <span className="truncate">{hist.trackingToken}</span>
+                  <span className="font-extrabold text-[#164B3B] dark:text-[#DFC180] shrink-0">
+                    {formatUsdKhr(hist.totalAmount, hist.exchangeRateKhr || khrPerUsd)}
                   </span>
                 </div>
               </button>

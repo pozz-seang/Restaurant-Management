@@ -17,6 +17,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import KhmerSectionHeader from '../../components/KhmerSectionHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import PhoneInput from '../../components/PhoneInput';
+import { cleanPhoneValue, validateCambodianPhone } from '../../utils/validation';
+import { formatUsdKhr } from '../../config/restaurantConfig';
+import { formatPhnomPenhDateTime } from '../../utils/datetime';
 
 export default function CustomerAccountPage() {
   const { user, login, registerCustomer, logout } = useAuth();
@@ -36,6 +40,7 @@ export default function CustomerAccountPage() {
   const [myOrders, setMyOrders] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
 
   const fetchMyHistory = async () => {
     if (!user) return;
@@ -69,7 +74,16 @@ export default function CustomerAccountPage() {
         const logged = await login(form.email, form.password);
         toast.success(`Welcome back, ${logged.fullName}!`);
       } else {
-        const reg = await registerCustomer(form);
+        const phoneCheck = validateCambodianPhone(form.phone, { required: false });
+        if (!phoneCheck.valid) {
+          setError(`${phoneCheck.error} · ${phoneCheck.errorKm}`);
+          setSubmitting(false);
+          return;
+        }
+        const reg = await registerCustomer({
+          ...form,
+          phone: phoneCheck.canonical || '',
+        });
         toast.success(`Welcome to SRE KHMER, ${reg.fullName}!`);
       }
     } catch (err) {
@@ -166,19 +180,15 @@ export default function CustomerAccountPage() {
                       />
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold">Phone Number</label>
-                    <div className="relative mt-1">
-                      <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="tel"
-                        value={form.phone}
-                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                        placeholder="+855 12 ..."
-                        className="w-full rounded-xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] py-2.5 pl-9 pr-3 text-sm font-semibold focus:border-[#C9A45C] focus:outline-none"
-                      />
-                    </div>
-                  </div>
+                  <PhoneInput
+                    id="register-phone"
+                    showIcon
+                    required={false}
+                    label="Phone Number"
+                    value={form.phone}
+                    onChange={(val) => setForm({ ...form, phone: val })}
+                    placeholder="012 345 678 or +855 12 345 678"
+                  />
                 </>
               )}
 
@@ -239,12 +249,12 @@ export default function CustomerAccountPage() {
       <KhmerSectionHeader
         khmerLabel="ប្រវត្តិការកក់ និងការកុម្ម៉ង់"
         title={`Welcome, ${user.fullName}`}
-        subtitle={`${user.email}${user.phone ? ` · ${user.phone}` : ''}`}
+        subtitle={`${user.email}${cleanPhoneValue(user.phone) ? ` · ${cleanPhoneValue(user.phone)}` : ''}`}
         rightSlot={
           <button
             type="button"
-            onClick={logout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white dark:bg-[#18211D] px-4 py-2 text-xs font-extrabold text-rose-600 hover:bg-rose-50"
+            onClick={() => setSignOutConfirmOpen(true)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-[#18211D] px-4 py-2 text-xs font-extrabold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
@@ -346,10 +356,12 @@ export default function CustomerAccountPage() {
                     <CheckCircle2 className="h-3 w-3" /> {o.status}
                   </span>
                 </div>
-                <p className="text-slate-500">
-                  {o.orderType} · {new Date(o.createdAt).toLocaleString()}
+                <p className="text-slate-500 dark:text-slate-400">
+                  {o.orderType} · {formatPhnomPenhDateTime(o.createdAt)}
                 </p>
-                <p className="text-sm font-extrabold">${Number(o.totalAmount).toFixed(2)}</p>
+                <p className="text-sm font-extrabold text-[#164B3B] dark:text-[#DFC180]">
+                  {formatUsdKhr(o.totalAmount, '$', o.exchangeRateKhr || 4100)}
+                </p>
               </Link>
             ))}
           </div>
@@ -360,9 +372,26 @@ export default function CustomerAccountPage() {
         open={Boolean(cancelTarget)}
         title="Cancel Reservation?"
         message={`Are you sure you want to cancel reservation ${cancelTarget?.reservationNumber}?`}
+        messageKm="តើអ្នកប្រាកដថាចង់បោះបង់ការកក់តុនេះមែនទេ?"
         confirmLabel="Cancel Reservation"
         onConfirm={handleCancelReservation}
         onCancel={() => setCancelTarget(null)}
+      />
+
+      {/* [UI-13] Confirm before Sign Out */}
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        title="Sign Out?"
+        message={`Sign out of ${user.fullName}'s SRE KHMER account?`}
+        messageKm="តើអ្នកពិតជាចង់ចាកចេញពីគណនីរបស់អ្នកមែនទេ?"
+        confirmLabel="Sign Out"
+        cancelLabel="Stay Signed In"
+        variant="danger"
+        onConfirm={async () => {
+          setSignOutConfirmOpen(false);
+          await logout();
+        }}
+        onCancel={() => setSignOutConfirmOpen(false)}
       />
     </div>
   );

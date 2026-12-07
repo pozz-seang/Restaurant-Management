@@ -147,13 +147,13 @@ export default function InteractiveTableMap({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-1.5">
           {zones.map((z) => (
             <button
               key={z}
               type="button"
               onClick={() => setZoneFilter(z)}
-              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
                 zoneFilter === z
                   ? 'bg-[#164B3B] text-[#F8F5EE] shadow-xs'
                   : 'bg-white dark:bg-[#111714] text-[#202824] dark:text-slate-200 border border-slate-200 dark:border-[#27352E]'
@@ -228,18 +228,18 @@ export default function InteractiveTableMap({
                               <Sparkles className="h-3.5 w-3.5 text-[#C9A45C]" />
                             )}
                           </div>
-                          <p className="text-[11px] font-semibold opacity-80 line-clamp-1">
+                          <p className="text-[11px] font-semibold opacity-80 line-clamp-2 leading-snug">
                             {table.name}
                           </p>
                         </div>
 
                         {isSelected ? (
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#C9A45C] text-[#164B3B] shadow-xs">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C9A45C] text-[#164B3B] shadow-xs">
                             <Check className="h-3.5 w-3.5 stroke-[3]" />
                           </span>
                         ) : (
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${cfg.badge}`}
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${cfg.badge}`}
                           >
                             {cfg.label}
                           </span>
@@ -254,19 +254,21 @@ export default function InteractiveTableMap({
                         isSelected={isSelected}
                       />
 
-                      <div className="mt-1 flex items-center justify-between border-t border-black/5 dark:border-white/10 pt-2 text-[11px]">
-                        <span className="inline-flex items-center gap-1 font-bold">
+                      <div className="mt-1 flex items-start justify-between gap-2 border-t border-black/5 dark:border-white/10 pt-2 text-[11px]">
+                        <span className="inline-flex shrink-0 items-center gap-1 font-bold">
                           <Users className="h-3.5 w-3.5" />
                           {table.capacity} Seats
                         </span>
 
                         {!isBookable ? (
-                          <span className="inline-flex items-center gap-1 font-semibold opacity-90 truncate max-w-[130px]">
-                            <Lock className="h-3 w-3 shrink-0" />
-                            {table.unavailableReason ||
-                              (table.capacity < guestCount
-                                ? `Max ${table.capacity}`
-                                : cfg.label)}
+                          <span className="inline-flex items-start gap-1 text-right font-semibold opacity-90 line-clamp-2 leading-tight">
+                            <Lock className="mt-0.5 h-3 w-3 shrink-0" />
+                            <span>
+                              {table.unavailableReason ||
+                                (table.capacity < guestCount
+                                  ? `Max ${table.capacity}`
+                                  : cfg.label)}
+                            </span>
                           </span>
                         ) : (
                           <span className="font-extrabold text-[#164B3B] dark:text-[#DFC180]">

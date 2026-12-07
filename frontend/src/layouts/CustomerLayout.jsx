@@ -1,19 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  UtensilsCrossed,
   ShoppingBag,
-  Clock,
   QrCode,
   Calendar,
   CheckCircle2,
   X,
   Users,
-  Home,
   User,
   Sun,
   Moon,
-  MapPin,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -21,9 +17,31 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { RESTAURANT_BRAND, PLACEHOLDER_ASSETS } from '../config/assets';
+import { getCustomerNavItems } from '../config/navigation';
+import {
+  formatUsdKhr,
+  OPENING_HOURS_EN,
+  OPENING_HOURS_KM,
+} from '../config/restaurantConfig';
+import PhoneInput from '../components/PhoneInput';
+import {
+  cleanPhoneValue,
+  generateBookingSlots,
+  validateCambodianPhone,
+} from '../utils/validation';
+import { formatPhnomPenhDateTime, getPhnomPenhTodayDateStr } from '../utils/datetime';
 
 export default function CustomerLayout({ onOpenCart }) {
-  const { itemCount, subtotal, tableNumber, tableToken } = useCart();
+  const {
+    itemCount,
+    subtotal,
+    tableNumber,
+    tableToken,
+    setVerifiedTable,
+    setQrCode,
+    bookingSelection,
+    updateBookingSelection,
+  } = useCart();
   const { user } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
@@ -38,20 +56,11 @@ export default function CustomerLayout({ onOpenCart }) {
   const [availableTables, setAvailableTables] = useState([]);
   const [loadingTables, setLoadingTables] = useState(false);
 
-  const defaultDate = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
-  const defaultTime = (() => {
-    const d = new Date(Date.now() + 3600000);
-    return `${String(d.getHours()).padStart(2, '0')}:00`;
-  })();
-
   const [bookingForm, setBookingForm] = useState({
     tableId: '',
     customerName: user?.fullName || '',
-    customerPhone: user?.phone || '',
+    customerPhone: cleanPhoneValue(user?.phone),
     customerEmail: user?.email || '',
-    guestCount: 2,
-    date: defaultDate,
-    time: defaultTime,
     notes: '',
   });
 
@@ -62,24 +71,51 @@ export default function CustomerLayout({ onOpenCart }) {
       .catch(() => {});
   }, []);
 
+  // Capture ?table= or ?qr= on ANY customer route so deep-links/in-app tabs never drop table context [M-2]
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tokenToVerify = params.get('table') || params.get('qr');
+    if (!tokenToVerify) return;
+
+    api
+      .get(`/qr-codes/verify/${encodeURIComponent(tokenToVerify.trim())}`)
+      .then((res) => {
+        const verified = res.data.data;
+        if (verified?.table) {
+          setVerifiedTable({
+            token: verified.tableToken || verified.table.tableToken || tokenToVerify.trim(),
+            number: verified.table.tableNumber,
+            name: verified.table.name,
+            code: verified.code,
+          });
+        } else if (verified?.code) {
+          setQrCode(verified.code);
+        }
+      })
+      .catch(() => {
+        // DigitalMenuPage shows detailed error banner when applicable
+      });
+  }, [location.search, setVerifiedTable, setQrCode]);
+
   useEffect(() => {
     if (user && user.role === 'CUSTOMER') {
+      const cleaned = cleanPhoneValue(user.phone);
       setBookingForm((prev) => ({
         ...prev,
         customerName: prev.customerName || user.fullName || '',
-        customerPhone: prev.customerPhone || user.phone || '',
+        customerPhone: cleanPhoneValue(prev.customerPhone) || cleaned,
         customerEmail: prev.customerEmail || user.email || '',
       }));
     }
   }, [user]);
 
-  const fetchModalAvailability = useCallback(async (date, time, guests) => {
+  const fetchModalAvailability = useCallback(async (date, time, guests, durationMinutes) => {
     setLoadingTables(true);
     try {
       const res = await api.get(
         `/tables/availability?date=${encodeURIComponent(date)}&time=${encodeURIComponent(
           time
-        )}&guests=${Number(guests) || 2}`
+        )}&guests=${Number(guests) || 2}&durationMinutes=${Number(durationMinutes) || 90}`
       );
       const list = res.data.data?.tables || [];
       setAvailableTables(list);
@@ -98,23 +134,45 @@ export default function CustomerLayout({ onOpenCart }) {
 
   useEffect(() => {
     if (bookingOpen && !bookingSuccess) {
-      fetchModalAvailability(bookingForm.date, bookingForm.time, bookingForm.guestCount);
+      fetchModalAvailability(
+        bookingSelection.date,
+        bookingSelection.time,
+        bookingSelection.guestCount,
+        bookingSelection.durationMinutes
+      );
     }
-  }, [bookingOpen, bookingSuccess, bookingForm.date, bookingForm.time, bookingForm.guestCount, fetchModalAvailability]);
+  }, [
+    bookingOpen,
+    bookingSuccess,
+    bookingSelection.date,
+    bookingSelection.time,
+    bookingSelection.guestCount,
+    bookingSelection.durationMinutes,
+    fetchModalAvailability,
+  ]);
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
+    if (submittingBooking) return;
     setBookingError('');
+
+    const phoneCheck = validateCambodianPhone(bookingForm.customerPhone, { required: true });
+    if (!phoneCheck.valid) {
+      setBookingError(`${phoneCheck.error} · ${phoneCheck.errorKm}`);
+      return;
+    }
+
     setSubmittingBooking(true);
     try {
       const res = await api.post('/tables/reservations', {
         tableId: bookingForm.tableId || null,
-        customerName: bookingForm.customerName,
-        customerPhone: bookingForm.customerPhone,
-        customerEmail: bookingForm.customerEmail || null,
-        guestCount: Number(bookingForm.guestCount),
-        date: bookingForm.date,
-        time: bookingForm.time,
+        customerName: bookingForm.customerName.trim(),
+        customerPhone: phoneCheck.canonical,
+        customerEmail: bookingForm.customerEmail.trim() || null,
+        guestCount: Number(bookingSelection.guestCount),
+        durationMinutes: Number(bookingSelection.durationMinutes),
+        date: bookingSelection.date,
+        time: bookingSelection.time,
         notes: bookingForm.notes,
       });
       setBookingSuccess(res.data.data);
@@ -129,6 +187,11 @@ export default function CustomerLayout({ onOpenCart }) {
     }
   };
 
+  const modalTimeSlots = generateBookingSlots({
+    date: bookingSelection.date,
+    durationMinutes: bookingSelection.durationMinutes,
+  });
+
   const openBookingModal = () => {
     setBookingSuccess(null);
     setBookingError('');
@@ -136,115 +199,121 @@ export default function CustomerLayout({ onOpenCart }) {
   };
 
   const brandName = restaurant?.name || RESTAURANT_BRAND.name;
+  const navItems = getCustomerNavItems(user);
+  const desktopNavItems = navItems.filter((item) => item.showInDesktop);
+  const bottomBarItems = navItems.filter((item) => item.showInBottomBar);
+  const isAccountActive = location.pathname.startsWith('/account');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] dark:bg-[#111714] text-[#202824] dark:text-[#F8F5EE] pb-28 md:pb-12 transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F5] dark:bg-[#111714] text-[#202824] dark:text-[#F8F5EE] pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-12 transition-colors">
       {/* Slim Khmer Gold Cultural Accent Top Bar */}
       <div className="khmer-gold-trim h-1 w-full sticky top-0 z-40" />
 
       {/* Modern Khmer Customer Header (No Staff Portal Links) */}
       <header className="sticky top-1 z-30 border-b border-[#C9A45C]/30 bg-white/95 dark:bg-[#18211D]/95 backdrop-blur-md shadow-[0_2px_14px_rgba(22,75,59,0.06)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 min-w-0 group">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5">
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink">
             <div className="rounded-full p-0.5 bg-gradient-to-tr from-[#A6833E] via-[#DFC180] to-[#C9A45C] shrink-0 shadow-sm">
               <img
                 src={PLACEHOLDER_ASSETS.logo}
                 alt={brandName}
-                className="h-10 w-10 sm:h-11 sm:w-11 rounded-full object-cover bg-[#164B3B]"
+                className="h-9 w-9 sm:h-11 sm:w-11 rounded-full object-cover bg-[#164B3B]"
               />
             </div>
             <div className="min-w-0">
-              <div className="flex items-baseline gap-2">
-                <span className="font-khmer-moul text-sm sm:text-base text-[#164B3B] dark:text-[#DFC180] leading-none">
+              <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
+                <span
+                  lang="km"
+                  className="font-khmer-body shrink-0 text-sm sm:text-base font-bold text-[#164B3B] dark:text-[#DFC180]"
+                >
                   {RESTAURANT_BRAND.khmerName}
                 </span>
-                <span className="font-brand-serif text-base sm:text-lg font-extrabold tracking-wider text-[#A6833E] dark:text-[#C9A45C] truncate">
+                <span className="font-brand-serif truncate text-sm sm:text-lg font-extrabold tracking-wider text-[#A6833E] dark:text-[#C9A45C]">
                   {brandName}
                 </span>
               </div>
-              <span className="mt-0.5 block truncate text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="mt-0.5 hidden sm:block max-w-[165px] lg:max-w-none truncate text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {RESTAURANT_BRAND.tagline}
               </span>
             </div>
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {tableNumber && tableToken && (
-              <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-[#164B3B] border border-[#C9A45C]/50 px-3 py-1 text-xs font-extrabold text-[#F8F5EE] shadow-xs">
+              <div className="hidden lg:flex items-center gap-1.5 rounded-full bg-[#164B3B] border border-[#C9A45C]/50 px-3 py-1 text-xs font-extrabold text-[#F8F5EE] shadow-xs whitespace-nowrap">
                 <QrCode className="h-3.5 w-3.5 text-[#C9A45C] shrink-0" />
                 <span>Table {tableNumber}</span>
               </div>
             )}
 
-            <nav className="hidden md:flex items-center gap-1">
-              <Link
-                to="/"
-                className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  location.pathname === '/'
+            {/* Shared Desktop & Landscape/Tablet Nav (never wraps; icon-only compact below lg) */}
+            <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-1 shrink-0">
+              {desktopNavItems.map((item) => {
+                const Icon = item.icon;
+                const active = item.match(location.pathname);
+                const btnClasses = `inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 lg:px-3 py-2 text-xs font-extrabold transition ${
+                  active
                     ? 'bg-[#164B3B] text-[#F8F5EE] shadow-xs'
                     : 'text-[#202824] dark:text-[#F8F5EE] hover:bg-[#F8F5EE] dark:hover:bg-white/10'
-                }`}
-              >
-                Home
-              </Link>
-              <Link
-                to="/menu"
-                className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  location.pathname.startsWith('/menu')
-                    ? 'bg-[#164B3B] text-[#F8F5EE] shadow-xs'
-                    : 'text-[#202824] dark:text-[#F8F5EE] hover:bg-[#F8F5EE] dark:hover:bg-white/10'
-                }`}
-              >
-                Menu
-              </Link>
-              <Link
-                to="/reserve"
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  location.pathname.startsWith('/reserve')
-                    ? 'bg-[#164B3B] text-[#F8F5EE] shadow-xs'
-                    : 'text-[#202824] dark:text-[#F8F5EE] hover:bg-[#F8F5EE] dark:hover:bg-white/10'
-                }`}
-              >
-                <MapPin className="h-3.5 w-3.5 text-[#C9A45C]" />
-                <span>Live Table Map</span>
-              </Link>
-              <button
-                type="button"
-                onClick={openBookingModal}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-[#202824] dark:text-[#F8F5EE] hover:bg-[#F8F5EE] dark:hover:bg-white/10 transition"
-              >
-                <Calendar className="h-3.5 w-3.5 text-[#C9A45C]" />
-                <span>Book Table</span>
-              </button>
-              <Link
-                to="/track"
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  location.pathname.startsWith('/track')
-                    ? 'bg-[#164B3B] text-[#F8F5EE] shadow-xs'
-                    : 'text-[#202824] dark:text-[#F8F5EE] hover:bg-[#F8F5EE] dark:hover:bg-white/10'
-                }`}
-              >
-                <Clock className="h-3.5 w-3.5 text-[#C9A45C]" />
-                <span>Orders</span>
-              </Link>
-              <Link
-                to="/account"
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  location.pathname.startsWith('/account')
-                    ? 'bg-[#164B3B] text-[#F8F5EE] shadow-xs'
-                    : 'text-[#202824] dark:text-[#F8F5EE] hover:bg-[#F8F5EE] dark:hover:bg-white/10'
-                }`}
-              >
-                <User className="h-3.5 w-3.5 text-[#C9A45C]" />
-                <span>{user?.role === 'CUSTOMER' ? user.fullName.split(' ')[0] : 'Account'}</span>
-              </Link>
+                }`;
+
+                if (item.action === 'OPEN_BOOKING_MODAL') {
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={openBookingModal}
+                      title={item.label}
+                      aria-label={item.label}
+                      className={btnClasses}
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-[#C9A45C]" />
+                      <span className="hidden lg:inline">{item.label}</span>
+                    </button>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    title={item.label}
+                    aria-label={item.label}
+                    aria-current={active ? 'page' : undefined}
+                    className={btnClasses}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? 'text-[#DFC180]' : 'text-[#C9A45C]'
+                      }`}
+                    />
+                    <span className="hidden lg:inline">{item.label}</span>
+                  </Link>
+                );
+              })}
             </nav>
+
+            {/* Portrait Mobile Account / Sign In Icon Entry */}
+            <Link
+              to="/account"
+              aria-label={user?.role === 'CUSTOMER' ? 'Account' : 'Sign In'}
+              title={user?.role === 'CUSTOMER' ? `Account (${user.fullName})` : 'Sign In'}
+              aria-current={isAccountActive ? 'page' : undefined}
+              className={`md:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border transition ${
+                isAccountActive
+                  ? 'border-[#164B3B] bg-[#164B3B] text-[#DFC180]'
+                  : 'border-slate-200 dark:border-[#27352E] text-[#164B3B] dark:text-[#DFC180] hover:bg-[#F8F5EE] dark:hover:bg-white/10'
+              }`}
+            >
+              <User className="h-4 w-4" />
+            </Link>
 
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle color theme"
-              className="rounded-xl border border-slate-200 dark:border-[#27352E] p-2 text-[#164B3B] dark:text-[#DFC180] hover:bg-[#F8F5EE] dark:hover:bg-white/10 transition"
+              title="Toggle theme"
+              className="inline-flex h-11 w-11 md:h-10 md:w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-[#27352E] text-[#164B3B] dark:text-[#DFC180] hover:bg-[#F8F5EE] dark:hover:bg-white/10 transition"
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -253,10 +322,11 @@ export default function CustomerLayout({ onOpenCart }) {
               <button
                 type="button"
                 onClick={onOpenCart}
-                className="relative inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-3.5 py-2 text-xs font-extrabold text-[#164B3B] shadow-sm transition active:scale-95 hover:bg-[#DFC180]"
+                aria-label={`Open cart (${itemCount} items)`}
+                className="relative inline-flex min-h-[44px] md:min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#C9A45C] px-3 sm:px-3.5 py-2 text-xs font-extrabold text-[#164B3B] shadow-sm transition active:scale-95 hover:bg-[#DFC180]"
               >
-                <ShoppingBag className="h-4 w-4" />
-                <span className="hidden sm:inline">Cart</span>
+                <ShoppingBag className="h-4 w-4 shrink-0" />
+                <span className="hidden lg:inline">Cart</span>
                 {itemCount > 0 && (
                   <span className="rounded-full bg-[#164B3B] px-1.5 py-0.5 text-[11px] font-extrabold text-[#F8F5EE]">
                     {itemCount}
@@ -275,65 +345,70 @@ export default function CustomerLayout({ onOpenCart }) {
 
       {/* Mobile Floating Sticky Cart Summary Bar */}
       {itemCount > 0 && onOpenCart && (
-        <div className="fixed bottom-16 left-0 right-0 z-30 px-3.5 pb-2.5 md:hidden">
+        <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 px-3.5 pb-2 md:hidden">
           <button
             type="button"
             onClick={onOpenCart}
-            className="flex w-full items-center justify-between rounded-2xl bg-[#164B3B] border border-[#C9A45C]/60 px-4 py-3.5 text-[#F8F5EE] shadow-xl active:scale-[0.99]"
+            className="flex min-h-[48px] w-full items-center justify-between rounded-2xl bg-[#164B3B] border border-[#C9A45C]/60 px-4 py-3 text-[#F8F5EE] shadow-xl active:scale-[0.99]"
           >
             <div className="flex items-center gap-2.5">
               <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#C9A45C] px-1.5 text-xs font-extrabold text-[#164B3B]">
                 {itemCount}
               </span>
-              <span className="text-sm font-extrabold">View Order Cart</span>
+              <span className="text-sm font-extrabold">View Cart</span>
             </div>
             <span className="text-sm font-extrabold text-[#DFC180]">
-              ${subtotal.toFixed(2)}
+              {formatUsdKhr(subtotal)}
             </span>
           </button>
         </div>
       )}
 
-      {/* Mobile Bottom Navigation Bar (Customer Only) */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-[#C9A45C]/30 bg-white/95 dark:bg-[#18211D]/95 py-2 backdrop-blur-md shadow-[0_-2px_12px_rgba(22,75,59,0.06)] md:hidden">
-        <Link
-          to="/"
-          className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10px] font-extrabold ${
-            location.pathname === '/' ? 'text-[#164B3B] dark:text-[#DFC180]' : 'text-slate-400'
-          }`}
-        >
-          <Home className="h-5 w-5" />
-          <span>Home</span>
-        </Link>
+      {/* Mobile Bottom Navigation Bar (5 uncramped slots, safe-area inset aware, >= 44px tap targets) */}
+      <nav
+        aria-label="Mobile Bottom Navigation"
+        className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-[#C9A45C]/30 bg-white/95 dark:bg-[#18211D]/95 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md shadow-[0_-2px_12px_rgba(22,75,59,0.06)] md:hidden"
+      >
+        {bottomBarItems.slice(0, 2).map((item) => {
+          const Icon = item.icon;
+          const active = item.match(location.pathname);
+          return (
+            <Link
+              key={item.id}
+              to={item.to}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-extrabold ${
+                active ? 'text-[#164B3B] dark:text-[#DFC180]' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{item.mobileLabel}</span>
+            </Link>
+          );
+        })}
 
-        <Link
-          to="/menu"
-          className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10px] font-extrabold ${
-            location.pathname.startsWith('/menu')
-              ? 'text-[#164B3B] dark:text-[#DFC180]'
-              : 'text-slate-400'
-          }`}
-        >
-          <UtensilsCrossed className="h-5 w-5" />
-          <span>Menu</span>
-        </Link>
-
-        <Link
-          to="/reserve"
-          className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10px] font-extrabold ${
-            location.pathname.startsWith('/reserve')
-              ? 'text-[#164B3B] dark:text-[#DFC180]'
-              : 'text-slate-400'
-          }`}
-        >
-          <Calendar className="h-5 w-5" />
-          <span>Reserve</span>
-        </Link>
+        {bottomBarItems.slice(2, 3).map((item) => {
+          const Icon = item.icon;
+          const active = item.match(location.pathname);
+          return (
+            <Link
+              key={item.id}
+              to={item.to}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-extrabold ${
+                active ? 'text-[#164B3B] dark:text-[#DFC180]' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{item.mobileLabel}</span>
+            </Link>
+          );
+        })}
 
         <button
           type="button"
           onClick={onOpenCart}
-          className="relative flex flex-1 flex-col items-center gap-0.5 py-1 text-[10px] font-extrabold text-slate-500 dark:text-slate-300"
+          className="relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-extrabold text-slate-600 dark:text-slate-300"
         >
           <div className="relative">
             <ShoppingBag className="h-5 w-5" />
@@ -346,18 +421,24 @@ export default function CustomerLayout({ onOpenCart }) {
           <span>Cart</span>
         </button>
 
-        <Link
-          to="/track"
-          className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10px] font-extrabold ${
-            location.pathname.startsWith('/track')
-              ? 'text-[#164B3B] dark:text-[#DFC180]'
-              : 'text-slate-400'
-          }`}
-        >
-          <Clock className="h-5 w-5" />
-          <span>Status</span>
-        </Link>
-      </div>
+        {bottomBarItems.slice(3, 4).map((item) => {
+          const Icon = item.icon;
+          const active = item.match(location.pathname);
+          return (
+            <Link
+              key={item.id}
+              to={item.to}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-extrabold ${
+                active ? 'text-[#164B3B] dark:text-[#DFC180]' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{item.mobileLabel}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       {/* Quick Table Reservation Modal (Includes Live Availability & Link to Full Floor Map) */}
       {bookingOpen && (
@@ -421,7 +502,7 @@ export default function CustomerLayout({ onOpenCart }) {
                   <div className="flex justify-between">
                     <span className="text-slate-500">Date & Time:</span>
                     <span className="font-extrabold">
-                      {new Date(bookingSuccess.reservationTime).toLocaleString()}
+                      {formatPhnomPenhDateTime(bookingSuccess.reservationTime)} (UTC+7)
                     </span>
                   </div>
                 </div>
@@ -463,27 +544,34 @@ export default function CustomerLayout({ onOpenCart }) {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold">Date *</label>
                     <input
                       type="date"
                       required
-                      value={bookingForm.date}
-                      min={new Date().toISOString().slice(0, 10)}
-                      onChange={(e) => setBookingForm({ ...bookingForm, date: e.target.value })}
+                      value={bookingSelection.date}
+                      min={getPhnomPenhTodayDateStr()}
+                      onChange={(e) => updateBookingSelection({ date: e.target.value })}
                       className="mt-1 w-full rounded-xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-2.5 py-2 text-xs font-semibold focus:border-[#C9A45C] focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold">Time *</label>
-                    <input
-                      type="time"
+                    <select
+                      aria-label="Modal Arrival Time"
                       required
-                      value={bookingForm.time}
-                      onChange={(e) => setBookingForm({ ...bookingForm, time: e.target.value })}
-                      className="mt-1 w-full rounded-xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-2.5 py-2 text-xs font-semibold focus:border-[#C9A45C] focus:outline-none"
-                    />
+                      value={bookingSelection.time}
+                      onChange={(e) => updateBookingSelection({ time: e.target.value })}
+                      className="mt-1 w-full rounded-xl border-2 border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#111714] px-2.5 py-2 text-xs font-semibold focus:border-[#C9A45C] focus:outline-none"
+                    >
+                      {modalTimeSlots.map((slot) => (
+                        <option key={slot.value} value={slot.value} disabled={slot.disabled}>
+                          {slot.label}
+                          {slot.disabled ? ' (Past)' : ''}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-xs font-bold">Guests *</label>
@@ -494,15 +582,21 @@ export default function CustomerLayout({ onOpenCart }) {
                         min={1}
                         max={20}
                         required
-                        value={bookingForm.guestCount}
+                        value={bookingSelection.guestCount}
                         onChange={(e) =>
-                          setBookingForm({ ...bookingForm, guestCount: Number(e.target.value) })
+                          updateBookingSelection({ guestCount: Number(e.target.value) || 2 })
                         }
                         className="w-full rounded-xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] py-2 pl-8 pr-2 text-xs font-bold focus:border-[#C9A45C] focus:outline-none"
                       />
                     </div>
                   </div>
                 </div>
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {OPENING_HOURS_EN} ·{' '}
+                  <span lang="km" className="text-[#A6833E] dark:text-[#DFC180]">
+                    {OPENING_HOURS_KM}
+                  </span>
+                </p>
 
                 <div>
                   <label className="block text-xs font-bold mb-1">
@@ -549,19 +643,14 @@ export default function CustomerLayout({ onOpenCart }) {
                       className="mt-1 w-full rounded-xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-sm font-semibold focus:border-[#C9A45C] focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold">Phone Number *</label>
-                    <input
-                      type="tel"
-                      required
-                      value={bookingForm.customerPhone}
-                      onChange={(e) =>
-                        setBookingForm({ ...bookingForm, customerPhone: e.target.value })
-                      }
-                      placeholder="+855 12 ..."
-                      className="mt-1 w-full rounded-xl border-2 border-slate-200 dark:border-[#27352E] dark:bg-[#111714] px-3 py-2 text-sm font-semibold focus:border-[#C9A45C] focus:outline-none"
-                    />
-                  </div>
+                  <PhoneInput
+                    id="modal-booking-phone"
+                    required
+                    label="Phone Number"
+                    value={bookingForm.customerPhone}
+                    onChange={(val) => setBookingForm({ ...bookingForm, customerPhone: val })}
+                    placeholder="012 345 678 or +855 12 345 678"
+                  />
                 </div>
 
                 <div>

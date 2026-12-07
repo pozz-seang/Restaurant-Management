@@ -90,6 +90,14 @@ function emitNotificationToRoles(roles, notificationPayload) {
   broadcaster.emit('notification:new', notificationPayload);
 }
 
+function emitInventoryEvent(eventName, payload) {
+  if (!io) return;
+  io.to('role:KITCHEN')
+    .to('role:ADMIN')
+    .to('role:SUPER_ADMIN')
+    .emit(eventName, payload);
+}
+
 module.exports = {
   initSocket,
   getIO,
@@ -97,4 +105,5 @@ module.exports = {
   emitTableEvent,
   emitReservationEvent,
   emitNotificationToRoles,
+  emitInventoryEvent,
 };

@@ -35,6 +35,7 @@ import { getSocket } from '../services/socket';
 import { playChime } from '../utils/sound';
 import { PLACEHOLDER_ASSETS, RESTAURANT_BRAND } from '../config/assets';
 import ReservationDetailModal from '../components/ReservationDetailModal';
+import { formatPhnomPenhDateTime } from '../utils/datetime';
 
 export default function AdminLayout() {
   const { user, logout, hasRole } = useAuth();
@@ -47,6 +48,7 @@ export default function AdminLayout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState(null);
   const [updatingRes, setUpdatingRes] = useState(false);
+  const [lowStockAlertCount, setLowStockAlertCount] = useState(0);
 
   const [soundMuted, setSoundMuted] = useState(() => {
     try {
@@ -68,6 +70,17 @@ export default function AdminLayout() {
 
   const isKitchenOnly = user?.role === 'KITCHEN';
   const canManageReservations = ['SUPER_ADMIN', 'ADMIN', 'CASHIER'].includes(user?.role);
+  const canViewIngredients = ['SUPER_ADMIN', 'ADMIN', 'KITCHEN'].includes(user?.role);
+
+  const fetchIngredientAlerts = useCallback(async () => {
+    if (!canViewIngredients) return;
+    try {
+      const res = await api.get('/ingredients');
+      setLowStockAlertCount(res.data?.summary?.alertCount || 0);
+    } catch {
+      // ignore
+    }
+  }, [canViewIngredients]);
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -80,7 +93,11 @@ export default function AdminLayout() {
 
   useEffect(() => {
     fetchNotifications();
-    const poll = setInterval(fetchNotifications, 30000);
+    fetchIngredientAlerts();
+    const poll = setInterval(() => {
+      fetchNotifications();
+      fetchIngredientAlerts();
+    }, 30000);
 
     const socket = getSocket();
     if (user?.role) {
@@ -92,7 +109,25 @@ export default function AdminLayout() {
 
     const handleNewNotification = (notif) => {
       setNotifications((prev) => {
-        if (prev.some((n) => n.id === notif.id)) return prev;
+        const entityKey = notif.orderId
+          ? `${notif.type}:ORD:${notif.orderId}`
+          : notif.reservationId
+          ? `${notif.type}:RES:${notif.reservationId}`
+          : null;
+        if (
+          prev.some(
+            (n) =>
+              n.id === notif.id ||
+              (entityKey &&
+                (n.orderId
+                  ? `${n.type}:ORD:${n.orderId}`
+                  : n.reservationId
+                  ? `${n.type}:RES:${n.reservationId}`
+                  : null) === entityKey)
+          )
+        ) {
+          return prev;
+        }
         return [notif, ...prev];
       });
       if (!soundMutedRef.current) {
@@ -122,6 +157,7 @@ export default function AdminLayout() {
     socket.on('order:new', handleNewOrder);
     socket.on('order:ready', handleOrderReady);
     socket.on('reservation:new', handleNewReservation);
+    socket.on('inventory:updated', fetchIngredientAlerts);
 
     return () => {
       clearInterval(poll);
@@ -129,8 +165,9 @@ export default function AdminLayout() {
       socket.off('order:new', handleNewOrder);
       socket.off('order:ready', handleOrderReady);
       socket.off('reservation:new', handleNewReservation);
+      socket.off('inventory:updated', fetchIngredientAlerts);
     };
-  }, [user?.role, fetchNotifications]);
+  }, [user?.role, fetchNotifications, fetchIngredientAlerts]);
 
   const handleMarkAllRead = async () => {
     try {
@@ -297,7 +334,7 @@ export default function AdminLayout() {
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#202824]/60 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 !mt-0 bg-[#202824]/60 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -376,6 +413,14 @@ export default function AdminLayout() {
                 {item.to === '/admin/notifications' && unreadCount > 0 && (
                   <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                     {unreadCount}
+                  </span>
+                )}
+                {item.to === '/admin/kitchen' && lowStockAlertCount > 0 && (
+                  <span
+                    title={`${lowStockAlertCount} low/out of stock ingredients`}
+                    className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#164B3B]"
+                  >
+                    {lowStockAlertCount} Low
                   </span>
                 )}
               </NavLink>
@@ -529,8 +574,8 @@ export default function AdminLayout() {
                           <p className="mt-0.5 text-[11px] font-medium opacity-85">
                             {n.message}
                           </p>
-                          <p className="mt-1 text-[10px] text-slate-400">
-                            {new Date(n.createdAt).toLocaleString()}
+                          <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                            {formatPhnomPenhDateTime(n.createdAt)} (UTC+7)
                           </p>
                         </button>
                       ))

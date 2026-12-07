@@ -13,6 +13,7 @@ import {
   XCircle,
   AlertTriangle,
 } from 'lucide-react';
+import { formatPhnomPenhDate, formatReservationSlot } from '../utils/datetime';
 
 const STATUS_BADGE = {
   CONFIRMED: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
@@ -31,11 +32,9 @@ export default function ReservationDetailModal({
 }) {
   if (!reservation) return null;
 
-  const dt = new Date(reservation.reservationTime);
-
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-[#202824]/65 p-0 sm:p-4 backdrop-blur-xs animate-backdrop-in"
+      className="fixed inset-0 z-[80] !mt-0 flex items-end sm:items-center justify-center bg-[#202824]/65 p-0 sm:p-4 backdrop-blur-sm animate-backdrop-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -74,20 +73,20 @@ export default function ReservationDetailModal({
             <div className="rounded-xl bg-[#F8F5EE] dark:bg-[#111714] p-3 space-y-1.5">
               <div className="flex items-center gap-2 font-bold text-[#164B3B] dark:text-[#DFC180]">
                 <Calendar className="h-3.5 w-3.5" />
-                <span>Date & Arrival Time</span>
+                <span>Date & Reserved Slot (UTC+7)</span>
               </div>
               <p className="font-extrabold text-[#202824] dark:text-[#F8F5EE]">
-                {dt.toLocaleDateString(undefined, {
-                  weekday: 'short',
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                })}
+                {formatPhnomPenhDate(reservation.reservationTime)}
               </p>
               <p className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300">
-                <Clock className="h-3 w-3" />
-                {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (
-                {reservation.durationMinutes || 90} min)
+                <Clock className="h-3 w-3 shrink-0" />
+                <span>
+                  {formatReservationSlot(
+                    reservation.reservationTime,
+                    reservation.durationMinutes,
+                    reservation.endTime
+                  )}
+                </span>
               </p>
             </div>
 

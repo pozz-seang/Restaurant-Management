@@ -17,6 +17,7 @@ import { getSocket } from '../../services/socket';
 import { useToast } from '../../context/ToastContext';
 import ReservationDetailModal from '../../components/ReservationDetailModal';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { formatPhnomPenhDate, formatReservationSlot } from '../../utils/datetime';
 
 const STATUS_TABS = ['ALL', 'CONFIRMED', 'ARRIVED', 'COMPLETED', 'NO_SHOW', 'CANCELLED'];
 
@@ -230,11 +231,14 @@ export default function ReservationsPage() {
                   {r.status}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 <span>
                   Table {r.table?.tableNumber} · {r.guestCount} Guests
                 </span>
-                <span>{new Date(r.reservationTime).toLocaleString()}</span>
+                <span>
+                  {formatPhnomPenhDate(r.reservationTime)} ·{' '}
+                  {formatReservationSlot(r.reservationTime, r.durationMinutes, r.endTime)}
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-[#27352E] pt-3">
                 <button
@@ -314,7 +318,10 @@ export default function ReservationsPage() {
                       </p>
                     </td>
                     <td className="py-3.5 px-4 font-semibold">
-                      {new Date(r.reservationTime).toLocaleString()}
+                      <span className="block">{formatPhnomPenhDate(r.reservationTime)}</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {formatReservationSlot(r.reservationTime, r.durationMinutes, r.endTime)}
+                      </span>
                     </td>
                     <td className="py-3.5 px-4">
                       <span
