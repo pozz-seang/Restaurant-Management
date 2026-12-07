@@ -570,8 +570,8 @@ export default function CashierDashboardPage() {
                   )}
                   <span>
                     {discountType === 'PERCENT'
-                      ? 'Authorized Discount (% of Bill, 0–100%)'
-                      : 'Authorized Fixed Discount (USD)'}
+                      ? 'Discount (% of Bill, 0–100%)'
+                      : 'Fixed Discount (USD)'}
                   </span>
                 </div>
                 <div className="inline-flex rounded-lg border border-slate-200 dark:border-[#27352E] bg-white dark:bg-[#18211D] p-0.5 text-[11px] font-bold">
